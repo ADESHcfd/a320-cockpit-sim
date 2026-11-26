@@ -42,50 +42,59 @@
                 <button type="button" data-cam="pedestal" onclick="setCameraPreset('pedestal')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer">Pedestal</button>
                 <button type="button" data-cam="ecam" onclick="setCameraPreset('ecam')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer">ECAM / FCU</button>
                 <button type="button" data-cam="outside" onclick="setCameraPreset('outside')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer">Outside</button>
+                <button type="button" id="toggleHudBtn" onclick="togglePanelsHidden()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 border border-sky-400/50 text-sky-200 hover:bg-sky-500/30 transition cursor-pointer">Hide HUD</button>
                 <button type="button" onclick="resetSimulation()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 border border-rose-400/50 text-rose-200 hover:bg-rose-500/30 transition cursor-pointer">Reset</button>
             </div>
         </div>
 
         <!-- Overhead Quick-Access Strip (visible in Overhead camera view) -->
         <div id="overheadQuickBar" class="hidden pointer-events-auto absolute top-16 right-3 z-20 flex flex-wrap items-center gap-1.5 max-w-sm bg-slate-950/90 backdrop-blur-md border border-cyan-500/30 rounded-xl p-2 shadow-2xl">
-            <span class="w-full text-[10px] font-mono uppercase tracking-wider text-cyan-300 px-1">Overhead Direct Switches</span>
-            <button type="button" onclick="triggerControlById('bat1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 1</button>
-            <button type="button" onclick="triggerControlById('bat2')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 2</button>
-            <button type="button" onclick="triggerControlById('extPwr')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">EXT PWR</button>
-            <button type="button" onclick="triggerControlById('adirs1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">IR 1</button>
-            <button type="button" onclick="triggerControlById('fuelPumps')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">FUEL PMP</button>
-            <button type="button" onclick="triggerControlById('apuMaster')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU MSTR</button>
-            <button type="button" onclick="triggerControlById('apuStart')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU START</button>
-            <button type="button" onclick="triggerControlById('apuBleed')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU BL</button>
-            <button type="button" onclick="triggerControlById('beaconLight')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BCN/NAV</button>
+            <div class="w-full flex items-center justify-between px-1">
+                <span class="text-[10px] font-mono uppercase tracking-wider text-cyan-300">Overhead Direct Switches</span>
+                <button type="button" onclick="toggleBarCollapse('overheadQuickBar', this)" class="text-[10px] font-mono text-slate-300 hover:text-white px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 cursor-pointer">Hide</button>
+            </div>
+            <div class="bar-body flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="triggerControlById('bat1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 1</button>
+                <button type="button" onclick="triggerControlById('bat2')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 2</button>
+                <button type="button" onclick="triggerControlById('extPwr')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">EXT PWR</button>
+                <button type="button" onclick="triggerControlById('adirs1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">IR 1</button>
+                <button type="button" onclick="triggerControlById('fuelPumps')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">FUEL PMP</button>
+                <button type="button" onclick="triggerControlById('apuMaster')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU MSTR</button>
+                <button type="button" onclick="triggerControlById('apuStart')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU START</button>
+                <button type="button" onclick="triggerControlById('apuBleed')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU BL</button>
+                <button type="button" onclick="triggerControlById('beaconLight')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BCN/NAV</button>
+            </div>
         </div>
 
         <!-- Left Checklist & Minigame Panel -->
-        <aside class="pointer-events-auto absolute top-16 left-3 z-20 w-80 max-w-[calc(100vw-1.5rem)] bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-2xl p-3 shadow-2xl flex flex-col gap-2.5 max-h-[calc(100vh-8.5rem)]">
+        <aside id="checklistPanel" class="pointer-events-auto absolute top-16 left-3 z-20 w-80 max-w-[calc(100vw-1.5rem)] bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-2xl p-3 shadow-2xl flex flex-col gap-2.5 max-h-[calc(100vh-8.5rem)]">
             <div class="flex items-center justify-between gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
                 <button type="button" id="modeBtnFREE" onclick="setSimMode('FREE')" class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 transition cursor-pointer">Free</button>
                 <button type="button" id="modeBtnFO" onclick="setSimMode('FO')" class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 shadow transition cursor-pointer">1st Officer</button>
                 <button type="button" id="modeBtnCAPTAIN" onclick="setSimMode('CAPTAIN')" class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 transition cursor-pointer">Captain</button>
+                <button type="button" id="toggleChecklistBtn" onclick="toggleChecklistPanel()" class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700 transition cursor-pointer" title="Hide Checklist">Hide</button>
             </div>
 
-            <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
-                <span>CHALLENGE</span>
-                <span id="challengeScore">0/10 STEPS · 00:00 · ERR:0</span>
+            <div id="checklistBody" class="flex flex-col gap-2.5 overflow-hidden">
+                <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+                    <span>CHALLENGE</span>
+                    <span id="challengeScore">0/10 STEPS · 00:00 · ERR:0</span>
+                </div>
+
+                <div id="activeInstructionText" class="text-xs text-cyan-200 bg-cyan-950/40 border border-cyan-500/30 rounded-xl px-3 py-2 leading-relaxed">
+                    Select BAT 1 to energize aircraft electrical bus.
+                </div>
+
+                <div id="checklistContainer" class="flex flex-col gap-1.5 overflow-y-auto pr-0.5"></div>
+
+                <button type="button" onclick="autoStepFlightCourse()" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 transition cursor-pointer shrink-0">
+                    Auto-Execute Next Step
+                </button>
             </div>
-
-            <div id="activeInstructionText" class="text-xs text-cyan-200 bg-cyan-950/40 border border-cyan-500/30 rounded-xl px-3 py-2 leading-relaxed">
-                Select BAT 1 to energize aircraft electrical bus.
-            </div>
-
-            <div id="checklistContainer" class="flex flex-col gap-1.5 overflow-y-auto pr-0.5"></div>
-
-            <button type="button" onclick="autoStepFlightCourse()" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 transition cursor-pointer">
-                Auto-Execute Next Step
-            </button>
         </aside>
 
         <!-- Bottom Quick Flight Controls -->
-        <div class="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-2xl px-3 py-2 shadow-2xl max-w-[calc(100vw-1.5rem)]">
+        <div id="bottomFlightHud" class="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-2xl px-3 py-2 shadow-2xl max-w-[calc(100vw-1.5rem)]">
             <button type="button" id="hudParkBrakeBtn" onclick="controlMap.parkBrake && controlMap.parkBrake.onClick()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 border border-rose-400/50 text-rose-200 hover:bg-rose-500/30 transition cursor-pointer">PARK BRK: ON</button>
             <button type="button" id="hudFlapsBtn" onclick="controlMap.flaps && controlMap.flaps.onClick()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 transition cursor-pointer">FLAPS: 0</button>
             <span id="hudThrustLabel" class="text-xs font-mono px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-sky-300">THR: IDLE (0%)</span>
@@ -95,20 +104,27 @@
             <button type="button" onclick="A320State.stickRoll = Math.max(-1, A320State.stickRoll - 0.25); syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">Bank L</button>
             <button type="button" onclick="A320State.stickRoll = Math.min(1, A320State.stickRoll + 0.25); syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">Bank R</button>
             <button type="button" onclick="A320State.stickPitch = 0; A320State.stickRoll = 0; syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 cursor-pointer">Center</button>
+            <button type="button" onclick="toggleBottomHud()" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">Hide Bar</button>
         </div>
+
+        <!-- Collapsed Bottom Flight Bar Pill -->
+        <button type="button" id="showBottomHudBtn" onclick="toggleBottomHud()" class="hidden pointer-events-auto fixed bottom-3 right-3 z-20 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-950/90 hover:bg-slate-900 border border-slate-700 text-sky-200 shadow-xl cursor-pointer">
+            Flight Controls
+        </button>
 
         <!-- Pilot Seat Overhead Reach Bar (accessible without leaving Pilot Seat) -->
         <div id="pilotOverheadReachBar" class="pointer-events-auto absolute bottom-16 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1.5 bg-slate-950/88 backdrop-blur-md border border-sky-500/35 rounded-xl px-2.5 py-1.5 shadow-xl max-w-[calc(100vw-1.5rem)]">
-            <span class="text-[10px] font-mono uppercase tracking-wider text-sky-300 px-1">Overhead Reach:</span>
-            <button type="button" onclick="triggerControlById('bat1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 1</button>
-            <button type="button" onclick="triggerControlById('bat2')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 2</button>
-            <button type="button" onclick="triggerControlById('extPwr')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">EXT PWR</button>
-            <button type="button" onclick="triggerControlById('adirs1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">IR 1</button>
-            <button type="button" onclick="triggerControlById('fuelPumps')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">FUEL PMP</button>
-            <button type="button" onclick="triggerControlById('apuMaster')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU MSTR</button>
-            <button type="button" onclick="triggerControlById('apuStart')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU START</button>
-            <button type="button" onclick="triggerControlById('apuBleed')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU BL</button>
-            <button type="button" onclick="triggerControlById('beaconLight')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BCN/NAV</button>
+            <span class="bar-body text-[10px] font-mono uppercase tracking-wider text-sky-300 px-1">Overhead Reach:</span>
+            <button type="button" onclick="triggerControlById('bat1')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 1</button>
+            <button type="button" onclick="triggerControlById('bat2')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 2</button>
+            <button type="button" onclick="triggerControlById('extPwr')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">EXT PWR</button>
+            <button type="button" onclick="triggerControlById('adirs1')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">IR 1</button>
+            <button type="button" onclick="triggerControlById('fuelPumps')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">FUEL PMP</button>
+            <button type="button" onclick="triggerControlById('apuMaster')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU MSTR</button>
+            <button type="button" onclick="triggerControlById('apuStart')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU START</button>
+            <button type="button" onclick="triggerControlById('apuBleed')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU BL</button>
+            <button type="button" onclick="triggerControlById('beaconLight')" class="bar-body px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BCN/NAV</button>
+            <button type="button" onclick="toggleBarCollapse('pilotOverheadReachBar', this)" class="text-[10px] font-mono text-slate-300 hover:text-white px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 cursor-pointer">Hide</button>
         </div>
 
         <!-- Tooltip & Toast -->
@@ -1989,14 +2005,7 @@
             zoomOffset = 0;
             lookYaw = 0;
             lookPitch = 0;
-            const ovhBar = document.getElementById('overheadQuickBar');
-            if (ovhBar) {
-                ovhBar.classList.toggle('hidden', name !== 'overhead');
-            }
-            const pilotReachBar = document.getElementById('pilotOverheadReachBar');
-            if (pilotReachBar) {
-                pilotReachBar.classList.toggle('hidden', name !== 'pilot');
-            }
+            refreshOverlayVisibility();
             document.querySelectorAll('.cam-preset-btn').forEach((btn) => {
                 const isActive = btn.dataset.cam === name;
                 btn.className = isActive
@@ -2328,11 +2337,81 @@
             renderer.setSize(w, h);
         });
 
+        // Overlay visibility state so users can collapse or hide popups/bars anytime
+        let allHudHidden = false;
+        let checklistCollapsed = false;
+        let bottomHudHidden = false;
+
+        function refreshOverlayVisibility() {
+            const checklistPanel = document.getElementById('checklistPanel');
+            const checklistBody = document.getElementById('checklistBody');
+            const toggleChecklistBtn = document.getElementById('toggleChecklistBtn');
+            const bottomHud = document.getElementById('bottomFlightHud');
+            const showBottomBtn = document.getElementById('showBottomHudBtn');
+            const ovhBar = document.getElementById('overheadQuickBar');
+            const pilotReachBar = document.getElementById('pilotOverheadReachBar');
+            const toggleHudBtn = document.getElementById('toggleHudBtn');
+
+            if (checklistPanel) {
+                checklistPanel.classList.toggle('hidden', allHudHidden);
+            }
+            if (checklistBody) {
+                checklistBody.classList.toggle('hidden', checklistCollapsed);
+            }
+            if (toggleChecklistBtn) {
+                toggleChecklistBtn.textContent = checklistCollapsed ? 'Show' : 'Hide';
+            }
+
+            if (bottomHud) {
+                bottomHud.classList.toggle('hidden', allHudHidden || bottomHudHidden);
+            }
+            if (showBottomBtn) {
+                showBottomBtn.classList.toggle('hidden', allHudHidden || !bottomHudHidden);
+            }
+
+            if (ovhBar) {
+                ovhBar.classList.toggle('hidden', allHudHidden || activePresetName !== 'overhead');
+            }
+            if (pilotReachBar) {
+                pilotReachBar.classList.toggle('hidden', allHudHidden || activePresetName !== 'pilot');
+            }
+            if (toggleHudBtn) {
+                toggleHudBtn.textContent = allHudHidden ? 'Show HUD' : 'Hide HUD';
+            }
+        }
+
+        function togglePanelsHidden() {
+            allHudHidden = !allHudHidden;
+            refreshOverlayVisibility();
+        }
+
+        function toggleChecklistPanel() {
+            checklistCollapsed = !checklistCollapsed;
+            refreshOverlayVisibility();
+        }
+
+        function toggleBottomHud() {
+            bottomHudHidden = !bottomHudHidden;
+            refreshOverlayVisibility();
+        }
+
+        function toggleBarCollapse(barId, btnEl) {
+            const bar = document.getElementById(barId);
+            if (!bar) return;
+            const bodies = bar.querySelectorAll('.bar-body');
+            const isHidden = bodies.length > 0 && bodies[0].classList.contains('hidden');
+            bodies.forEach(el => el.classList.toggle('hidden', !isHidden));
+            if (btnEl) {
+                btnEl.textContent = !isHidden ? 'Show' : 'Hide';
+            }
+        }
+
         buildCockpitStructure();
         setSimMode('FO');
         setCameraPreset('pilot');
         renderChecklistUI();
         syncFlightControlsHUD();
+        refreshOverlayVisibility();
         requestAnimationFrame(animate);
     </script>
 </body>
