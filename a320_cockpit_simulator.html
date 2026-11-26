@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Airbus A320 3D Cockpit &amp; Overhead Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020617;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #cockpitCanvasContainer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100">
+    <div id="cockpitCanvasContainer">
+        <!-- Top Bar: Phase, Camera Presets & Reset -->
+        <div class="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2">
+            <div class="pointer-events-auto flex flex-wrap items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-xl px-3 py-2 shadow-xl">
+                <span class="text-xs font-bold tracking-wider uppercase text-sky-400">A320 RNP-INSPIRED SIM</span>
+                <span id="flightPhaseBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/40 text-sky-200">
+                    PHASE 1 · COLD &amp; DARK STARTUP
+                </span>
+            </div>
+
+            <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-xl p-1.5 shadow-xl">
+                <button type="button" data-cam="pilot" onclick="setCameraPreset('pilot')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-400 text-slate-950 shadow transition cursor-pointer">Pilot Seat</button>
+                <button type="button" data-cam="overhead" onclick="setCameraPreset('overhead')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer">Overhead</button>
+                <button type="button" data-cam="pedestal" onclick="setCameraPreset('pedestal')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer">Pedestal</button>
+                <button type="button" data-cam="ecam" onclick="setCameraPreset('ecam')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer">ECAM / FCU</button>
+                <button type="button" data-cam="outside" onclick="setCameraPreset('outside')" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer">Outside</button>
+                <button type="button" onclick="resetSimulation()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 border border-rose-400/50 text-rose-200 hover:bg-rose-500/30 transition cursor-pointer">Reset</button>
+            </div>
+        </div>
+
+        <!-- Overhead Quick-Access Strip (visible in Overhead camera view) -->
+        <div id="overheadQuickBar" class="hidden pointer-events-auto absolute top-16 right-3 z-20 flex flex-wrap items-center gap-1.5 max-w-sm bg-slate-950/90 backdrop-blur-md border border-cyan-500/30 rounded-xl p-2 shadow-2xl">
+            <span class="w-full text-[10px] font-mono uppercase tracking-wider text-cyan-300 px-1">Overhead Direct Switches</span>
+            <button type="button" onclick="triggerControlById('bat1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 1</button>
+            <button type="button" onclick="triggerControlById('bat2')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 2</button>
+            <button type="button" onclick="triggerControlById('extPwr')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">EXT PWR</button>
+            <button type="button" onclick="triggerControlById('adirs1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">IR 1</button>
+            <button type="button" onclick="triggerControlById('fuelPumps')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">FUEL PMP</button>
+            <button type="button" onclick="triggerControlById('apuMaster')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU MSTR</button>
+            <button type="button" onclick="triggerControlById('apuStart')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU START</button>
+            <button type="button" onclick="triggerControlById('apuBleed')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU BL</button>
+            <button type="button" onclick="triggerControlById('beaconLight')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BCN/NAV</button>
+        </div>
+
+        <!-- Left Checklist & Minigame Panel -->
+        <aside class="pointer-events-auto absolute top-16 left-3 z-20 w-80 max-w-[calc(100vw-1.5rem)] bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-2xl p-3 shadow-2xl flex flex-col gap-2.5 max-h-[calc(100vh-8.5rem)]">
+            <div class="flex items-center justify-between gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+                <button type="button" id="modeBtnFREE" onclick="setSimMode('FREE')" class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 transition cursor-pointer">Free</button>
+                <button type="button" id="modeBtnFO" onclick="setSimMode('FO')" class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 shadow transition cursor-pointer">1st Officer</button>
+                <button type="button" id="modeBtnCAPTAIN" onclick="setSimMode('CAPTAIN')" class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 transition cursor-pointer">Captain</button>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+                <span>CHALLENGE</span>
+                <span id="challengeScore">0/10 STEPS · 00:00 · ERR:0</span>
+            </div>
+
+            <div id="activeInstructionText" class="text-xs text-cyan-200 bg-cyan-950/40 border border-cyan-500/30 rounded-xl px-3 py-2 leading-relaxed">
+                Select BAT 1 to energize aircraft electrical bus.
+            </div>
+
+            <div id="checklistContainer" class="flex flex-col gap-1.5 overflow-y-auto pr-0.5"></div>
+
+            <button type="button" onclick="autoStepFlightCourse()" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 transition cursor-pointer">
+                Auto-Execute Next Step
+            </button>
+        </aside>
+
+        <!-- Bottom Quick Flight Controls -->
+        <div class="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-2xl px-3 py-2 shadow-2xl max-w-[calc(100vw-1.5rem)]">
+            <button type="button" id="hudParkBrakeBtn" onclick="controlMap.parkBrake && controlMap.parkBrake.onClick()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 border border-rose-400/50 text-rose-200 hover:bg-rose-500/30 transition cursor-pointer">PARK BRK: ON</button>
+            <button type="button" id="hudFlapsBtn" onclick="controlMap.flaps && controlMap.flaps.onClick()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 transition cursor-pointer">FLAPS: 0</button>
+            <span id="hudThrustLabel" class="text-xs font-mono px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-sky-300">THR: IDLE (0%)</span>
+            <span id="hudStickLabel" class="text-xs font-mono px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-emerald-300">STICK P:0.00 R:0.00</span>
+            <button type="button" onclick="A320State.stickPitch = Math.min(1, A320State.stickPitch + 0.25); syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">Pitch Up</button>
+            <button type="button" onclick="A320State.stickPitch = Math.max(-1, A320State.stickPitch - 0.25); syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">Pitch Dn</button>
+            <button type="button" onclick="A320State.stickRoll = Math.max(-1, A320State.stickRoll - 0.25); syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">Bank L</button>
+            <button type="button" onclick="A320State.stickRoll = Math.min(1, A320State.stickRoll + 0.25); syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">Bank R</button>
+            <button type="button" onclick="A320State.stickPitch = 0; A320State.stickRoll = 0; syncFlightControlsHUD();" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 cursor-pointer">Center</button>
+        </div>
+
+        <!-- Pilot Seat Overhead Reach Bar (accessible without leaving Pilot Seat) -->
+        <div id="pilotOverheadReachBar" class="pointer-events-auto absolute bottom-16 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1.5 bg-slate-950/88 backdrop-blur-md border border-sky-500/35 rounded-xl px-2.5 py-1.5 shadow-xl max-w-[calc(100vw-1.5rem)]">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-sky-300 px-1">Overhead Reach:</span>
+            <button type="button" onclick="triggerControlById('bat1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 1</button>
+            <button type="button" onclick="triggerControlById('bat2')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BAT 2</button>
+            <button type="button" onclick="triggerControlById('extPwr')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">EXT PWR</button>
+            <button type="button" onclick="triggerControlById('adirs1')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">IR 1</button>
+            <button type="button" onclick="triggerControlById('fuelPumps')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">FUEL PMP</button>
+            <button type="button" onclick="triggerControlById('apuMaster')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU MSTR</button>
+            <button type="button" onclick="triggerControlById('apuStart')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU START</button>
+            <button type="button" onclick="triggerControlById('apuBleed')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">APU BL</button>
+            <button type="button" onclick="triggerControlById('beaconLight')" class="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">BCN/NAV</button>
+        </div>
+
+        <!-- Tooltip & Toast -->
+        <div id="cockpitTooltip" class="hidden pointer-events-none fixed z-30 px-2.5 py-1 rounded-lg bg-slate-950/95 border border-cyan-400/60 text-xs font-mono text-cyan-100 shadow-lg"></div>
+        <div id="toastBanner" class="hidden pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-amber-950/95 border border-amber-400/60 text-xs font-semibold text-amber-100 shadow-xl"></div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // TOAST & STATE DEFINITIONS
+        // =====================================================================
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toastBanner');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2600);
+        }
+
+        const FLAP_LABELS = ['0', '1', '2', '3', 'FULL'];
+
+        const A320State = {
+            mode: 'FO',
+            flightPhase: 'COLD_DARK',
+            currentStepIndex: 0,
+            completedSteps: [],
+            mistakes: 0,
+            challengeStartTime: null,
+
+            bat1: false,
+            bat2: false,
+            extPwr: false,
+            apuMaster: false,
+            apuStart: false,
+            apuRpm: 0,
+            apuAvail: false,
+            apuBleed: false,
+            adirs1: false,
+            adirs2: false,
+            adirs3: false,
+            adirsAlign: 0,
+            fuelPumps: false,
+            pack1: false,
+            pack2: false,
+            crewOxy: false,
+            emerExitLt: 'ARM',
+            beaconLight: false,
+            navLight: false,
+            wingLight: false,
+            rwyTurnoffLt: false,
+            landLight: false,
+            strobeLight: false,
+
+            engMode: 'NORM',
+            eng1Master: false,
+            eng2Master: false,
+            eng1N1: 0,
+            eng2N1: 0,
+            eng1N2: 0,
+            eng2N2: 0,
+            eng1Egt: 24,
+            eng2Egt: 24,
+            thrustPos: 0,
+            parkBrake: true,
+            flapsNotch: 0,
+            gearDown: true,
+            stickPitch: 0,
+            stickRoll: 0,
+
+            fcuSpd: 250,
+            fcuHdg: 270,
+            fcuAlt: 5000,
+            fcuVs: 1500,
+            ap1: false,
+            ap2: false,
+            athr: false,
+            ecamPage: 'ENG',
+
+            groundSpeed: 0,
+            altitude: 0,
+            verticalSpeed: 0,
+            heading: 270,
+            pitchDeg: 0,
+            rollDeg: 0
+        };
+
+        function hasBatteryPower() {
+            return A320State.bat1 || A320State.bat2;
+        }
+
+        function hasAnyPower() {
+            return hasBatteryPower() || A320State.extPwr || A320State.apuAvail;
+        }
+
+        const SOP_STEPS = [
+            {
+                id: 'bat1',
+                title: 'Energize Battery 1',
+                hint: 'Click BAT 1 on Overhead',
+                highlightId: 'bat1',
+                phase: 'COLD_DARK',
+                match: (id) => id === 'bat1' && A320State.bat1,
+                autoApply: () => { A320State.bat1 = true; }
+            },
+            {
+                id: 'extPwr',
+                title: 'Connect External Power',
+                hint: 'Click EXT PWR on Overhead',
+                highlightId: 'extPwr',
+                phase: 'COLD_DARK',
+                match: (id) => id === 'extPwr' && A320State.extPwr,
+                autoApply: () => { A320State.bat1 = true; A320State.bat2 = true; A320State.extPwr = true; }
+            },
+            {
+                id: 'adirs',
+                title: 'Align ADIRS IR 1',
+                hint: 'Click IR 1 on Overhead',
+                highlightId: 'adirs1',
+                phase: 'COLD_DARK',
+                match: (id) => id === 'adirs1' && A320State.adirs1,
+                autoApply: () => { A320State.adirs1 = true; A320State.adirsAlign = 100; }
+            },
+            {
+                id: 'apuStart',
+                title: 'Start APU',
+                hint: 'Select APU MSTR then APU START',
+                highlightId: 'apuMaster',
+                phase: 'COLD_DARK',
+                match: (id) => (id === 'apuStart' || id === 'apuMaster') && A320State.apuMaster && A320State.apuStart,
+                autoApply: () => { A320State.apuMaster = true; A320State.apuStart = true; A320State.apuRpm = 100; A320State.apuAvail = true; }
+            },
+            {
+                id: 'apuBleed',
+                title: 'Open APU Bleed & Fuel Pumps',
+                hint: 'Click APU BL and FUEL PMP',
+                highlightId: 'apuBleed',
+                phase: 'COLD_DARK',
+                match: (id) => (id === 'apuBleed' || id === 'fuelPumps') && A320State.apuBleed && A320State.fuelPumps,
+                autoApply: () => { A320State.apuAvail = true; A320State.apuBleed = true; A320State.fuelPumps = true; A320State.pack1 = true; A320State.pack2 = true; }
+            },
+            {
+                id: 'engStart',
+                title: 'Start Engines 1 & 2',
+                hint: 'Set ENG MODE IGN/START & ENG 1/2 ON',
+                highlightId: 'engMode',
+                phase: 'COLD_DARK',
+                match: (id) => (id === 'eng1Master' || id === 'eng2Master') && A320State.eng1Master && A320State.eng2Master,
+                autoApply: () => {
+                    A320State.engMode = 'IGN_START';
+                    A320State.eng1Master = true;
+                    A320State.eng2Master = true;
+                    A320State.eng1N1 = 22;
+                    A320State.eng2N1 = 22;
+                }
+            },
+            {
+                id: 'taxiOut',
+                title: 'Release Park Brake & Taxi',
+                hint: 'Release PARK BRK & advance Thrust',
+                highlightId: 'parkBrake',
+                phase: 'TAXI',
+                match: (id) => (id === 'parkBrake' || id === 'thrust1' || id === 'thrust2') && !A320State.parkBrake,
+                autoApply: () => { A320State.beaconLight = true; A320State.navLight = true; A320State.parkBrake = false; A320State.thrustPos = 0.35; A320State.groundSpeed = 28; }
+            },
+            {
+                id: 'takeoffRoll',
+                title: 'Set Flaps 1 & Advance TO/GA Thrust',
+                hint: 'Set FLAPS 1 & push Thrust Levers up',
+                highlightId: 'flaps',
+                phase: 'TAKEOFF',
+                match: (id) => (id === 'flaps' || id === 'thrust1' || id === 'thrust2') && A320State.thrustPos >= 0.75,
+                autoApply: () => { A320State.flapsNotch = 1; A320State.thrustPos = 1.0; A320State.groundSpeed = 148; }
+            },
+            {
+                id: 'climbRotate',
+                title: 'Rotate & Climb to Cruise',
+                hint: 'Use Pitch Up to climb above 500 ft',
+                highlightId: 'fcuAlt',
+                phase: 'CLIMB_APPROACH',
+                match: () => A320State.altitude >= 450,
+                autoApply: () => { A320State.stickPitch = 0.45; A320State.altitude = 1800; A320State.verticalSpeed = 1650; }
+            },
+            {
+                id: 'approachLand',
+                title: 'Approach, Touchdown & Brake',
+                hint: 'Descend to runway, idle thrust & brake',
+                highlightId: 'thrust1',
+                phase: 'LANDING',
+                match: () => A320State.altitude <= 20 && A320State.groundSpeed < 70,
+                autoApply: () => { A320State.stickPitch = -0.25; A320State.altitude = 0; A320State.verticalSpeed = 0; A320State.thrustPos = 0; A320State.parkBrake = true; A320State.groundSpeed = 0; }
+            }
+        ];
+
+        // =====================================================================
+        // PROCEDURAL WEB AUDIO SOUND ENGINE
+        // =====================================================================
+        class CockpitSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.fanGain = null;
+                this.apuGain = null;
+                this.apuOsc = null;
+                this.engGain = null;
+                this.engOsc = null;
+                this.initialized = false;
+            }
+
+            unlock() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        this.ctx = new AudioCtx();
+                        this.masterGain = this.ctx.createGain();
+                        this.masterGain.gain.value = 0.25;
+                        this.masterGain.connect(this.ctx.destination);
+
+                        this.fanGain = this.ctx.createGain();
+                        this.fanGain.gain.value = 0.0;
+                        const fanOsc = this.ctx.createOscillator();
+                        fanOsc.type = 'sawtooth';
+                        fanOsc.frequency.value = 68;
+                        const fanFilter = this.ctx.createBiquadFilter();
+                        fanFilter.type = 'lowpass';
+                        fanFilter.frequency.value = 180;
+                        fanOsc.connect(fanFilter);
+                        fanFilter.connect(this.fanGain);
+                        this.fanGain.connect(this.masterGain);
+                        fanOsc.start();
+
+                        this.apuGain = this.ctx.createGain();
+                        this.apuGain.gain.value = 0.0;
+                        this.apuOsc = this.ctx.createOscillator();
+                        this.apuOsc.type = 'triangle';
+                        this.apuOsc.frequency.value = 240;
+                        this.apuOsc.connect(this.apuGain);
+                        this.apuGain.connect(this.masterGain);
+                        this.apuOsc.start();
+
+                        this.engGain = this.ctx.createGain();
+                        this.engGain.gain.value = 0.0;
+                        this.engOsc = this.ctx.createOscillator();
+                        this.engOsc.type = 'sawtooth';
+                        this.engOsc.frequency.value = 85;
+                        const engFilter = this.ctx.createBiquadFilter();
+                        engFilter.type = 'lowpass';
+                        engFilter.frequency.value = 260;
+                        this.engOsc.connect(engFilter);
+                        engFilter.connect(this.engGain);
+                        this.engGain.connect(this.masterGain);
+                        this.engOsc.start();
+
+                        this.initialized = true;
+                    }
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                } catch (_err) {
+                    // Ignore audio restriction errors
+                }
+            }
+
+            playPushClick() {
+                this.unlock();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(620, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.035);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.045);
+            }
+
+            playRotaryClick() {
+                this.unlock();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(95, now + 0.03);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.04);
+            }
+
+            playChime() {
+                this.unlock();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(740, now);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.28, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.58);
+            }
+
+            playStepSuccess() {
+                this.unlock();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [523.25, 659.25].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.14, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.18);
+                });
+            }
+
+            updateContinuous(dt) {
+                if (!this.initialized || !this.ctx) return;
+                const rate = Math.min(1, dt * 5);
+                const fanTarget = hasAnyPower() ? 0.07 : 0.0;
+                this.fanGain.gain.value += (fanTarget - this.fanGain.gain.value) * rate;
+
+                const apuNorm = Math.max(0, Math.min(1, A320State.apuRpm / 100));
+                this.apuGain.gain.value += (apuNorm * 0.11 - this.apuGain.gain.value) * rate;
+                this.apuOsc.frequency.value = 160 + apuNorm * 260;
+
+                const avgN1 = Math.max(0, Math.min(1, (A320State.eng1N1 + A320State.eng2N1) / 200));
+                this.engGain.gain.value += (avgN1 * 0.24 - this.engGain.gain.value) * rate;
+                this.engOsc.frequency.value = 65 + avgN1 * 135;
+            }
+        }
+
+        const sound = new CockpitSoundEngine();
+
+        // =====================================================================
+        // 2D CANVAS DISPLAY TEXTURES
+        // =====================================================================
+        function createDisplayCanvas(w, h) {
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            return { canvas, ctx, tex };
+        }
+
+        const displays = {
+            pfd: createDisplayCanvas(512, 512),
+            nd: createDisplayCanvas(512, 512),
+            upperEcam: createDisplayCanvas(512, 512),
+            lowerEcam: createDisplayCanvas(512, 512),
+            fcu: createDisplayCanvas(640, 128),
+            mcdu: createDisplayCanvas(384, 320)
+        };
+        displays.pfdTex = displays.pfd.tex;
+        displays.ndTex = displays.nd.tex;
+        displays.upperEcamTex = displays.upperEcam.tex;
+        displays.lowerEcamTex = displays.lowerEcam.tex;
+        displays.fcuTex = displays.fcu.tex;
+        displays.mcduTex = displays.mcdu.tex;
+
+        function redrawDisplays() {
+            const powered = hasAnyPower();
+
+            // PFD
+            {
+                const { ctx, canvas, tex } = displays.pfd;
+                ctx.fillStyle = '#030712';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                if (!powered) {
+                    ctx.fillStyle = '#475569';
+                    ctx.font = 'bold 26px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('DISPLAY OFF', 256, 256);
+                } else if (A320State.adirsAlign < 95) {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.font = 'bold 24px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('ATT ALIGNING', 256, 235);
+                    ctx.fillText(`${Math.floor(A320State.adirsAlign)}%`, 256, 275);
+                } else {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(256, 256, 155, 0, Math.PI * 2);
+                    ctx.clip();
+                    ctx.translate(256, 256);
+                    ctx.rotate((-A320State.rollDeg * Math.PI) / 180);
+                    const pitchPx = A320State.pitchDeg * 4.5;
+
+                    ctx.fillStyle = '#0284c7';
+                    ctx.fillRect(-350, -350 + pitchPx, 700, 350);
+                    ctx.fillStyle = '#92400e';
+                    ctx.fillRect(-350, pitchPx, 700, 350);
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-250, pitchPx);
+                    ctx.lineTo(250, pitchPx);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.strokeStyle = '#22c55e';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(190, 256);
+                    ctx.lineTo(235, 256);
+                    ctx.lineTo(235, 270);
+                    ctx.moveTo(322, 256);
+                    ctx.lineTo(277, 256);
+                    ctx.lineTo(277, 270);
+                    ctx.stroke();
+
+                    ctx.fillStyle = 'rgba(15,23,42,0.85)';
+                    ctx.fillRect(16, 220, 95, 72);
+                    ctx.fillRect(401, 220, 95, 72);
+                    ctx.fillStyle = '#22c55e';
+                    ctx.font = 'bold 24px monospace';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`${Math.round(A320State.groundSpeed)}KT`, 24, 264);
+                    ctx.fillText(`${Math.round(A320State.altitude)}FT`, 408, 264);
+                }
+                tex.needsUpdate = true;
+            }
+
+            // ND
+            {
+                const { ctx, canvas, tex } = displays.nd;
+                ctx.fillStyle = '#030712';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                if (powered && A320State.adirsAlign >= 95) {
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(256, 300, 175, Math.PI * 1.15, Math.PI * 1.85);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#22c55e';
+                    ctx.font = 'bold 24px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`HDG ${String(Math.round(A320State.heading)).padStart(3, '0')}°`, 256, 56);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.font = '18px monospace';
+                    ctx.fillText(`GS ${Math.round(A320State.groundSpeed)} KT`, 95, 92);
+                } else if (powered) {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.font = 'bold 22px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('ND MAP ALIGNING', 256, 256);
+                }
+                tex.needsUpdate = true;
+            }
+
+            // Upper ECAM
+            {
+                const { ctx, canvas, tex } = displays.upperEcam;
+                ctx.fillStyle = '#030712';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                if (powered) {
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.font = 'bold 22px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('N1 %', 256, 68);
+                    ctx.fillText('EGT °C', 256, 198);
+                    ctx.fillText('N2 %', 256, 326);
+
+                    ctx.fillStyle = '#22c55e';
+                    ctx.font = 'bold 34px monospace';
+                    ctx.fillText(A320State.eng1N1.toFixed(1), 125, 112);
+                    ctx.fillText(A320State.eng2N1.toFixed(1), 387, 112);
+
+                    ctx.fillText(Math.round(A320State.eng1Egt), 125, 240);
+                    ctx.fillText(Math.round(A320State.eng2Egt), 387, 240);
+
+                    ctx.fillText(A320State.eng1N2.toFixed(1), 125, 368);
+                    ctx.fillText(A320State.eng2N2.toFixed(1), 387, 368);
+
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.font = 'bold 20px monospace';
+                    ctx.fillText(`FOB 6400 KG   ${A320State.parkBrake ? 'PARK BRK ON' : 'BRK REL'}`, 256, 456);
+                }
+                tex.needsUpdate = true;
+            }
+
+            // Lower ECAM
+            {
+                const { ctx, canvas, tex } = displays.lowerEcam;
+                ctx.fillStyle = '#030712';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                if (powered) {
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.font = 'bold 24px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`SYSTEM: ${A320State.ecamPage}`, 256, 64);
+
+                    ctx.fillStyle = A320State.apuAvail ? '#22c55e' : '#f59e0b';
+                    ctx.font = 'bold 24px monospace';
+                    ctx.fillText(`APU RPM ${Math.round(A320State.apuRpm)}%  ${A320State.apuAvail ? 'AVAIL' : ''}`, 256, 138);
+
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.font = '20px monospace';
+                    ctx.fillText(`BLEED: ${A320State.apuBleed ? 'APU 34 PSI' : 'CLOSED'} · PACKS:${(A320State.pack1 || A320State.pack2) ? 'ON' : 'OFF'}`, 256, 200);
+                    ctx.fillText(`FUEL PUMPS: ${A320State.fuelPumps ? 'ON' : 'OFF'}`, 256, 245);
+                    ctx.fillText(`FLAPS: ${FLAP_LABELS[A320State.flapsNotch]}`, 256, 290);
+                    ctx.fillText(`PHASE: ${A320State.flightPhase}`, 256, 355);
+                }
+                tex.needsUpdate = true;
+            }
+
+            // FCU Strip
+            {
+                const { ctx, canvas, tex } = displays.fcu;
+                ctx.fillStyle = '#020617';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                if (powered) {
+                    ctx.font = 'bold 28px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#22c55e';
+                    ctx.fillText(`${A320State.fcuSpd}`, 110, 74);
+                    ctx.fillText(`${String(A320State.fcuHdg).padStart(3, '0')}`, 255, 74);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillText(`${A320State.fcuAlt}`, 405, 74);
+                    ctx.fillStyle = '#22c55e';
+                    ctx.fillText(`${A320State.fcuVs >= 0 ? '+' : ''}${A320State.fcuVs}`, 545, 74);
+                }
+                tex.needsUpdate = true;
+            }
+
+            // MCDU
+            {
+                const { ctx, canvas, tex } = displays.mcdu;
+                ctx.fillStyle = '#050b14';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                if (powered) {
+                    ctx.fillStyle = '#22c55e';
+                    ctx.font = 'bold 20px monospace';
+                    ctx.textAlign = 'left';
+                    ctx.fillText('INIT A320NEO', 24, 38);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.font = '17px monospace';
+                    ctx.fillText('CO RTE: EGLL-LFPG', 24, 84);
+                    ctx.fillText('FLT NBR:BAW320', 24, 122);
+                    ctx.fillText(`ALIGN: ${Math.floor(A320State.adirsAlign)}%`, 24, 160);
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillText('[CLR / BRITE READY]', 24, 275);
+                }
+                tex.needsUpdate = true;
+            }
+        }
+
+        // =====================================================================
+        // THREE.JS SCENE & HARDWARE-STYLE COCKPIT BUILDERS
+        // =====================================================================
+        const container = document.getElementById('cockpitCanvasContainer');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1324);
+
+        const camera = new THREE.PerspectiveCamera(
+            64,
+            (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight),
+            0.05,
+            2500
+        );
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xdbeafe, 1.08);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.92);
+        dirLight.position.set(2.5, 4.5, 3.0);
+        scene.add(dirLight);
+
+        const airbusBlueGrey = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.62, metalness: 0.12 });
+        const darkGlareshield = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.52, metalness: 0.28 });
+        const panelFaceMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.58, metalness: 0.22 });
+        const bezelFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.35 });
+
+        const cockpit = new THREE.Group();
+        scene.add(cockpit);
+
+        const interactiveControls = [];
+        const controlMap = {};
+        let leftStickPivot = null;
+        let rightStickPivot = null;
+
+        function makeTextSprite(initialText, colorHex) {
+            const c = document.createElement('canvas');
+            c.width = 160;
+            c.height = 48;
+            const ctx = c.getContext('2d');
+            const tex = new THREE.CanvasTexture(c);
+            const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.044, 0.013), mat);
+
+            let currentText = '';
+            let currentColor = '';
+            const setText = (txt, col) => {
+                if (txt === currentText && col === currentColor) return;
+                currentText = txt;
+                currentColor = col;
+                ctx.clearRect(0, 0, c.width, c.height);
+                ctx.fillStyle = col || '#e2e8f0';
+                ctx.font = 'bold 26px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(txt || '', c.width / 2, c.height / 2);
+                tex.needsUpdate = true;
+            };
+            setText(initialText, colorHex);
+            return { mesh, setText };
+        }
+
+        function addSectionLabel(parent, x, y, z, text, width) {
+            const s = makeTextSprite(text, '#cbd5e1');
+            s.mesh.rotation.x = -Math.PI / 2;
+            s.mesh.scale.set(width / 0.044, 1, 1);
+            s.mesh.position.set(x, y, z);
+            parent.add(s.mesh);
+        }
+
+        function createKorriButton({ parent, x, y, z, id, label, cameraPreset, onClick, getVisual }) {
+            const btnGroup = new THREE.Group();
+            btnGroup.position.set(x, y, z);
+
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(0.072, 0.036, 0.072),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.y = 0.014;
+            btnGroup.add(hitBox);
+
+            const housing = new THREE.Mesh(
+                new THREE.BoxGeometry(0.052, 0.008, 0.052),
+                darkGlareshield
+            );
+            housing.position.y = 0.004;
+            btnGroup.add(housing);
+
+            const capMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.044, 0.008, 0.044),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+            );
+            capMesh.position.y = 0.009;
+            btnGroup.add(capMesh);
+
+            const initVis = getVisual ? getVisual() : {};
+            const topTextObj = makeTextSprite(initVis.topText || '', initVis.topColor || '#e2e8f0');
+            topTextObj.mesh.rotation.x = -Math.PI / 2;
+            topTextObj.mesh.position.set(0, 0.0135, -0.009);
+            btnGroup.add(topTextObj.mesh);
+
+            const botTextObj = makeTextSprite(initVis.bottomText || '', initVis.bottomColor || '#22c55e');
+            botTextObj.mesh.rotation.x = -Math.PI / 2;
+            botTextObj.mesh.position.set(0, 0.0135, 0.009);
+            btnGroup.add(botTextObj.mesh);
+
+            parent.add(btnGroup);
+
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
+            const ring = new THREE.Mesh(new THREE.RingGeometry(0.031, 0.037, 24), ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(x, y + 0.002, z);
+            parent.add(ring);
+
+            const ctrl = {
+                id,
+                mesh: btnGroup,
+                capMesh,
+                topTextObj,
+                botTextObj,
+                ring,
+                ringMat,
+                label,
+                cameraPreset,
+                onClick,
+                getVisual,
+                getStateText: () => (getVisual ? getVisual().stateText : '')
+            };
+            interactiveControls.push(ctrl);
+            controlMap[id] = ctrl;
+            return ctrl;
+        }
+
+        // =====================================================================
+        // FCU & GLARESHIELD
+        // =====================================================================
+        function buildFCUAndGlare() {
+            const fcuHousing = new THREE.Mesh(
+                new THREE.BoxGeometry(0.64, 0.052, 0.14),
+                panelFaceMat
+            );
+            fcuHousing.position.set(0, 0.942, -0.32);
+            cockpit.add(fcuHousing);
+
+            const fcuMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.56, 0.078),
+                new THREE.MeshBasicMaterial({ map: displays.fcuTex })
+            );
+            fcuMesh.position.set(0, 0.955, -0.338);
+            cockpit.add(fcuMesh);
+
+            [-0.44, 0.44].forEach((gx, sideIdx) => {
+                const glareWing = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.30, 0.055, 0.14),
+                    panelFaceMat
+                );
+                glareWing.position.set(gx, 0.945, -0.43);
+                cockpit.add(glareWing);
+
+                const prefix = sideIdx === 0 ? 'capt' : 'fo';
+                createKorriButton({
+                    parent: cockpit,
+                    x: gx - 0.06,
+                    y: 0.945,
+                    z: -0.355,
+                    id: `${prefix}Fd`,
+                    label: `${sideIdx === 0 ? 'CAPT' : 'FO'} FLIGHT DIRECTOR (FD)`,
+                    cameraPreset: 'ecam',
+                    onClick: () => {
+                        A320State.ap1 = !A320State.ap1;
+                        sound.playPushClick();
+                    },
+                    getVisual: () => ({
+                        topText: 'FD',
+                        bottomText: A320State.ap1 ? 'ON' : '',
+                        topColor: '#e2e8f0',
+                        bottomColor: '#22c55e',
+                        pressed: A320State.ap1,
+                        stateText: A320State.ap1 ? 'FD ENGAGED' : 'FD OFF'
+                    })
+                });
+            });
+
+            const fcuKnobs = [
+                { id: 'fcuSpd', x: -0.18, label: 'FCU SPEED KNOB (Click / Scroll)', step: 5, get: () => A320State.fcuSpd, set: v => { A320State.fcuSpd = Math.max(100, Math.min(350, v)); } },
+                { id: 'fcuHdg', x: -0.06, label: 'FCU HEADING KNOB (Click / Scroll)', step: 5, get: () => A320State.fcuHdg, set: v => { A320State.fcuHdg = (v + 360) % 360; } },
+                { id: 'fcuAlt', x: 0.06, label: 'FCU ALTITUDE KNOB (Click / Scroll)', step: 500, get: () => A320State.fcuAlt, set: v => { A320State.fcuAlt = Math.max(1000, Math.min(39000, v)); } },
+                { id: 'fcuVs', x: 0.18, label: 'FCU V/S KNOB (Click / Scroll)', step: 200, get: () => A320State.fcuVs, set: v => { A320State.fcuVs = Math.max(-4000, Math.min(4000, v)); } }
+            ];
+
+            fcuKnobs.forEach((k) => {
+                const knobGroup = new THREE.Group();
+                knobGroup.position.set(k.x, 0.922, -0.312);
+
+                const collar = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.017, 0.019, 0.012, 18),
+                    darkGlareshield
+                );
+                collar.position.y = 0.006;
+                knobGroup.add(collar);
+
+                const cap = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.012, 0.014, 0.022, 18),
+                    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 })
+                );
+                cap.position.y = 0.018;
+                knobGroup.add(cap);
+
+                const pointer = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.003, 0.005, 0.012),
+                    new THREE.MeshBasicMaterial({ color: 0x0f172a })
+                );
+                pointer.position.set(0, 0.029, -0.004);
+                knobGroup.add(pointer);
+
+                cockpit.add(knobGroup);
+
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
+                const ring = new THREE.Mesh(new THREE.RingGeometry(0.018, 0.024, 20), ringMat);
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.set(k.x, 0.924, -0.312);
+                cockpit.add(ring);
+
+                const ctrl = {
+                    id: k.id,
+                    mesh: knobGroup,
+                    ring,
+                    ringMat,
+                    label: k.label,
+                    cameraPreset: 'ecam',
+                    onClick: () => {
+                        k.set(k.get() + k.step);
+                        knobGroup.rotation.y += 0.45;
+                        sound.playRotaryClick();
+                        evaluateChecklistAction(k.id);
+                    },
+                    onScroll: (deltaY) => {
+                        const dir = deltaY < 0 ? 1 : -1;
+                        k.set(k.get() + dir * k.step);
+                        knobGroup.rotation.y += dir * 0.35;
+                        sound.playRotaryClick();
+                        evaluateChecklistAction(k.id);
+                    },
+                    getStateText: () => `${k.label.split(' (')[0]}: ${k.get()}`
+                };
+                interactiveControls.push(ctrl);
+                controlMap[k.id] = ctrl;
+            });
+
+            [
+                { id: 'fcuAp1', x: -0.10, title: 'AP1', prop: 'ap1', name: 'AUTOPILOT 1 (AP1)' },
+                { id: 'fcuAp2', x: 0.0, title: 'AP2', prop: 'ap2', name: 'AUTOPILOT 2 (AP2)' },
+                { id: 'fcuAthr', x: 0.10, title: 'A/THR', prop: 'athr', name: 'AUTO THRUST (A/THR)' }
+            ].forEach((b) => {
+                createKorriButton({
+                    parent: cockpit,
+                    x: b.x,
+                    y: 0.924,
+                    z: -0.285,
+                    id: b.id,
+                    label: b.name,
+                    cameraPreset: 'ecam',
+                    onClick: () => {
+                        A320State[b.prop] = !A320State[b.prop];
+                        sound.playPushClick();
+                        evaluateChecklistAction(b.id);
+                    },
+                    getVisual: () => ({
+                        topText: b.title,
+                        bottomText: A320State[b.prop] ? 'ON' : '',
+                        topColor: '#e2e8f0',
+                        bottomColor: '#22c55e',
+                        pressed: A320State[b.prop],
+                        stateText: A320State[b.prop] ? 'ENGAGED' : 'OFF'
+                    })
+                });
+            });
+        }
+
+        // =====================================================================
+        // CENTER PEDESTAL
+        // =====================================================================
+        function buildCenterPedestal() {
+            const pedGroup = new THREE.Group();
+            pedGroup.position.set(0, 0.28, -0.05);
+            cockpit.add(pedGroup);
+
+            const pedBody = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.68), airbusBlueGrey);
+            pedGroup.add(pedBody);
+
+            const pedLeftCheek = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.24, 0.64), darkGlareshield);
+            pedLeftCheek.position.set(-0.292, 0.03, 0.0);
+            pedGroup.add(pedLeftCheek);
+
+            const pedRightCheek = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.24, 0.64), darkGlareshield);
+            pedRightCheek.position.set(0.292, 0.03, 0.0);
+            pedGroup.add(pedRightCheek);
+
+            const pz = 0.04;
+
+            [-0.145, 0.145].forEach((mx, idx) => {
+                const mcduBezel = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.014, 0.23), darkGlareshield);
+                mcduBezel.position.set(mx, 0.171, 0.22);
+                pedGroup.add(mcduBezel);
+
+                const mcduMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(0.155, 0.115),
+                    new THREE.MeshBasicMaterial({ map: displays.mcduTex })
+                );
+                mcduMesh.rotation.x = -Math.PI / 2;
+                mcduMesh.position.set(mx, 0.179, 0.185);
+                pedGroup.add(mcduMesh);
+
+                const keypadStrip = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.145, 0.008, 0.085),
+                    panelFaceMat
+                );
+                keypadStrip.position.set(mx, 0.178, 0.285);
+                pedGroup.add(keypadStrip);
+
+                addSectionLabel(pedGroup, mx, 0.182, 0.115, idx === 0 ? 'MCDU 1' : 'MCDU 2', 0.12);
+            });
+
+            const ecamPages = [
+                { id: 'ecamEng', label: 'ENG', page: 'ENG', x: -0.15 },
+                { id: 'ecamBleed', label: 'BLEED', page: 'BLEED', x: -0.05 },
+                { id: 'ecamElec', label: 'ELEC', page: 'ELEC', x: 0.05 },
+                { id: 'ecamApu', label: 'APU', page: 'APU', x: 0.15 }
+            ];
+            ecamPages.forEach((p) => {
+                createKorriButton({
+                    parent: pedGroup,
+                    x: p.x,
+                    y: 0.175,
+                    z: pz - 0.18,
+                    id: p.id,
+                    label: `ECAM ${p.label} PAGE`,
+                    cameraPreset: 'pedestal',
+                    onClick: () => {
+                        A320State.ecamPage = p.page;
+                        sound.playPushClick();
+                    },
+                    getVisual: () => ({
+                        topText: p.label,
+                        bottomText: A320State.ecamPage === p.page ? 'SEL' : '',
+                        topColor: '#e2e8f0',
+                        bottomColor: '#38bdf8',
+                        pressed: A320State.ecamPage === p.page,
+                        stateText: A320State.ecamPage === p.page ? 'ACTIVE PAGE' : 'STANDBY'
+                    })
+                });
+            });
+
+            [-0.045, 0.045].forEach((tx, idx) => {
+                const engNum = idx + 1;
+                const leverGroup = new THREE.Group();
+                leverGroup.position.set(tx, 0.18, pz - 0.02);
+
+                const shaft = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.016, 0.13, 0.022),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })
+                );
+                shaft.position.y = 0.065;
+                leverGroup.add(shaft);
+
+                const handle = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.026, 0.028, 0.068),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+                );
+                handle.position.set(0, 0.13, -0.012);
+                leverGroup.add(handle);
+
+                const revLatch = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.022, 0.012, 0.035),
+                    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+                );
+                revLatch.position.set(0, 0.145, 0.006);
+                leverGroup.add(revLatch);
+
+                pedGroup.add(leverGroup);
+
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
+                const ring = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.028, 20), ringMat);
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.set(tx, 0.175, pz - 0.02);
+                pedGroup.add(ring);
+
+                const id = `thrust${engNum}`;
+                const ctrl = {
+                    id,
+                    mesh: leverGroup,
+                    ring,
+                    ringMat,
+                    label: `THRUST LEVER ${engNum} (Click / Scroll)`,
+                    cameraPreset: 'pedestal',
+                    onClick: () => {
+                        const order = [0, 0.5, 0.82, 1.0];
+                        const cur = A320State.thrustPos;
+                        const nextIdx = (order.findIndex(v => Math.abs(v - cur) < 0.12) + 1) % order.length;
+                        A320State.thrustPos = order[nextIdx];
+                        sound.playRotaryClick();
+                        evaluateChecklistAction(id);
+                        syncFlightControlsHUD();
+                    },
+                    onScroll: (deltaY) => {
+                        const step = deltaY < 0 ? 0.12 : -0.12;
+                        A320State.thrustPos = Math.max(-0.25, Math.min(1.0, A320State.thrustPos + step));
+                        sound.playRotaryClick();
+                        evaluateChecklistAction(id);
+                        syncFlightControlsHUD();
+                    },
+                    getStateText: () => `${getThrustDetentName(A320State.thrustPos)} (${Math.round(A320State.thrustPos * 100)}%)`
+                };
+                interactiveControls.push(ctrl);
+                controlMap[id] = ctrl;
+            });
+
+            [-0.12, 0.12].forEach((mx, idx) => {
+                const engNum = idx + 1;
+                const prop = engNum === 1 ? 'eng1Master' : 'eng2Master';
+                const id = `eng${engNum}Master`;
+                createKorriButton({
+                    parent: pedGroup,
+                    x: mx,
+                    y: 0.178,
+                    z: pz + 0.08,
+                    id,
+                    label: `ENG ${engNum} MASTER SWITCH`,
+                    cameraPreset: 'pedestal',
+                    onClick: () => {
+                        if (!A320State[prop] && A320State.engMode !== 'IGN_START') {
+                            sound.playChime();
+                            showToast(`Set ENG MODE to IGN/START before opening ENG ${engNum} MASTER.`);
+                            recordMistake();
+                            return;
+                        }
+                        A320State[prop] = !A320State[prop];
+                        sound.playPushClick();
+                        evaluateChecklistAction(id);
+                    },
+                    getVisual: () => ({
+                        topText: `ENG ${engNum}`,
+                        bottomText: A320State[prop] ? 'ON' : 'OFF',
+                        topColor: '#e2e8f0',
+                        bottomColor: A320State[prop] ? '#22c55e' : '#ef4444',
+                        pressed: A320State[prop],
+                        stateText: A320State[prop] ? 'MASTER ON (FUEL OPEN)' : 'MASTER OFF'
+                    })
+                });
+            });
+
+            const modeGroup = new THREE.Group();
+            modeGroup.position.set(0, 0.178, pz + 0.08);
+            const modeBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.022, 0.025, 0.012, 20),
+                darkGlareshield
+            );
+            modeBase.position.y = 0.006;
+            modeGroup.add(modeBase);
+
+            const modeBar = new THREE.Mesh(
+                new THREE.BoxGeometry(0.036, 0.012, 0.012),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+            );
+            modeBar.position.y = 0.016;
+            modeGroup.add(modeBar);
+            pedGroup.add(modeGroup);
+
+            const modeRingMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
+            const modeRing = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.032, 22), modeRingMat);
+            modeRing.rotation.x = -Math.PI / 2;
+            modeRing.position.set(0, 0.176, pz + 0.08);
+            pedGroup.add(modeRing);
+
+            const modeCtrl = {
+                id: 'engMode',
+                mesh: modeGroup,
+                ring: modeRing,
+                ringMat: modeRingMat,
+                label: 'ENGINE MODE SELECTOR (CRANK / NORM / IGN START)',
+                cameraPreset: 'pedestal',
+                onClick: () => {
+                    const modes = ['NORM', 'IGN_START', 'CRANK'];
+                    const next = modes[(modes.indexOf(A320State.engMode) + 1) % modes.length];
+                    A320State.engMode = next;
+                    sound.playRotaryClick();
+                    evaluateChecklistAction('engMode');
+                },
+                getStateText: () => `MODE: ${A320State.engMode.replace('_', ' ')}`
+            };
+            interactiveControls.push(modeCtrl);
+            controlMap.engMode = modeCtrl;
+
+            const pbGroup = new THREE.Group();
+            pbGroup.position.set(-0.14, 0.18, pz + 0.22);
+            const pbStem = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.007, 0.007, 0.06, 12),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 })
+            );
+            pbStem.position.y = 0.03;
+            pbGroup.add(pbStem);
+
+            const pbGrip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.034, 0.022, 0.028),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
+            );
+            pbGrip.position.y = 0.062;
+            pbGroup.add(pbGrip);
+            pedGroup.add(pbGroup);
+
+            const pbRingMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
+            const pbRing = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.028, 20), pbRingMat);
+            pbRing.rotation.x = -Math.PI / 2;
+            pbRing.position.set(-0.14, 0.176, pz + 0.22);
+            pedGroup.add(pbRing);
+
+            const pbCtrl = {
+                id: 'parkBrake',
+                mesh: pbGroup,
+                ring: pbRing,
+                ringMat: pbRingMat,
+                label: 'PARKING BRAKE LEVER',
+                cameraPreset: 'pedestal',
+                onClick: () => {
+                    A320State.parkBrake = !A320State.parkBrake;
+                    sound.playRotaryClick();
+                    evaluateChecklistAction('parkBrake');
+                    syncFlightControlsHUD();
+                },
+                getStateText: () => A320State.parkBrake ? 'PARK BRK ON' : 'PARK BRK RELEASED'
+            };
+            interactiveControls.push(pbCtrl);
+            controlMap.parkBrake = pbCtrl;
+
+            const flapGroup = new THREE.Group();
+            flapGroup.position.set(0.14, 0.18, pz + 0.22);
+            const flapShaft = new THREE.Mesh(
+                new THREE.BoxGeometry(0.012, 0.065, 0.012),
+                new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 })
+            );
+            flapShaft.position.y = 0.032;
+            flapGroup.add(flapShaft);
+
+            const flapKnob = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.014, 0.014, 0.024, 16),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+            );
+            flapKnob.rotation.z = Math.PI / 2;
+            flapKnob.position.y = 0.065;
+            flapGroup.add(flapKnob);
+            pedGroup.add(flapGroup);
+
+            const flapRingMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
+            const flapRing = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.028, 20), flapRingMat);
+            flapRing.rotation.x = -Math.PI / 2;
+            flapRing.position.set(0.14, 0.176, pz + 0.22);
+            pedGroup.add(flapRing);
+
+            const flapCtrl = {
+                id: 'flaps',
+                mesh: flapGroup,
+                ring: flapRing,
+                ringMat: flapRingMat,
+                label: 'FLAPS LEVER (0 / 1 / 2 / 3 / FULL)',
+                cameraPreset: 'pedestal',
+                onClick: () => {
+                    const notches = [0, 1, 2, 3, 4];
+                    const next = notches[(notches.indexOf(A320State.flapsNotch) + 1) % notches.length];
+                    A320State.flapsNotch = next;
+                    sound.playRotaryClick();
+                    evaluateChecklistAction('flaps');
+                    syncFlightControlsHUD();
+                },
+                getStateText: () => `FLAPS ${FLAP_LABELS[A320State.flapsNotch] || A320State.flapsNotch}`
+            };
+            interactiveControls.push(flapCtrl);
+            controlMap.flaps = flapCtrl;
+        }
+
+        // =====================================================================
+        // HARDWARE-INSPIRED OVERHEAD PANEL (RNP-STYLE BAYS & CORRUGATED TRIM)
+        // =====================================================================
+        function buildOverheadPanel() {
+            const ovhGroup = new THREE.Group();
+            ovhGroup.position.set(0, 1.54, -0.05);
+            ovhGroup.rotation.x = -0.28;
+            cockpit.add(ovhGroup);
+
+            const ovhBoard = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.032, 0.62), airbusBlueGrey);
+            ovhGroup.add(ovhBoard);
+
+            const switchDeck = new THREE.Group();
+            switchDeck.position.set(0, -0.017, 0);
+            switchDeck.rotation.x = Math.PI;
+            ovhGroup.add(switchDeck);
+
+            const bayConfigs = [
+                { x: -0.26, z: 0.0, w: 0.24, d: 0.54, title: 'ELEC / AIR' },
+                { x: 0.0, z: 0.0, w: 0.24, d: 0.54, title: 'ADIRS / FUEL / ICE' },
+                { x: 0.26, z: 0.0, w: 0.24, d: 0.54, title: 'APU / LTS / SIGNS' }
+            ];
+            bayConfigs.forEach((bay) => {
+                const tray = new THREE.Mesh(
+                    new THREE.BoxGeometry(bay.w, 0.008, bay.d),
+                    panelFaceMat
+                );
+                tray.position.set(bay.x, 0.004, bay.z);
+                switchDeck.add(tray);
+
+                const railL = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.006, 0.014, bay.d),
+                    bezelFrameMat
+                );
+                railL.position.set(bay.x - bay.w / 2, 0.007, bay.z);
+                switchDeck.add(railL);
+            });
+
+            for (let i = -8; i <= 8; i++) {
+                const slat = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.032, 0.012, 0.008),
+                    bezelFrameMat
+                );
+                slat.position.set(i * 0.042, 0.007, -0.285);
+                switchDeck.add(slat);
+            }
+
+            addSectionLabel(switchDeck, -0.26, 0.01, -0.22, 'ELEC & AIR', 0.16);
+            addSectionLabel(switchDeck, 0.0, 0.01, -0.22, 'ADIRS & FUEL', 0.16);
+            addSectionLabel(switchDeck, 0.26, 0.01, -0.22, 'APU & EXT LT', 0.16);
+
+            [
+                { id: 'bat1', x: -0.31, z: -0.11, prop: 'bat1', name: 'BATTERY 1 (BAT 1)' },
+                { id: 'bat2', x: -0.21, z: -0.11, prop: 'bat2', name: 'BATTERY 2 (BAT 2)' }
+            ].forEach((b) => {
+                createKorriButton({
+                    parent: switchDeck,
+                    x: b.x,
+                    y: 0.009,
+                    z: b.z,
+                    id: b.id,
+                    label: b.name,
+                    cameraPreset: 'overhead',
+                    onClick: () => {
+                        A320State[b.prop] = !A320State[b.prop];
+                        sound.playPushClick();
+                        evaluateChecklistAction(b.id);
+                    },
+                    getVisual: () => ({
+                        topText: b.id.toUpperCase(),
+                        bottomText: A320State[b.prop] ? '28V' : 'OFF',
+                        topColor: '#e2e8f0',
+                        bottomColor: A320State[b.prop] ? '#22c55e' : '#f59e0b',
+                        pressed: A320State[b.prop],
+                        stateText: A320State[b.prop] ? 'CLOSED (28.5V)' : 'OPEN'
+                    })
+                });
+            });
+
+            createKorriButton({
+                parent: switchDeck,
+                x: -0.26,
+                y: 0.009,
+                z: -0.01,
+                id: 'extPwr',
+                label: 'EXTERNAL POWER (EXT PWR)',
+                cameraPreset: 'overhead',
+                onClick: () => {
+                    if (!hasBatteryPower()) {
+                        sound.playChime();
+                        showToast('Turn on BAT 1 & BAT 2 first.');
+                        recordMistake();
+                        return;
+                    }
+                    A320State.extPwr = !A320State.extPwr;
+                    sound.playPushClick();
+                    evaluateChecklistAction('extPwr');
+                },
+                getVisual: () => ({
+                    topText: 'EXT PWR',
+                    bottomText: A320State.extPwr ? 'ON' : 'AVAIL',
+                    topColor: '#e2e8f0',
+                    bottomColor: A320State.extPwr ? '#22c55e' : '#38bdf8',
+                    pressed: A320State.extPwr,
+                    stateText: A320State.extPwr ? 'CONNECTED' : 'AVAILABLE'
+                })
+            });
+
+            [
+                { id: 'pack1', x: -0.31, z: 0.09, prop: 'pack1', label: 'AIR COND PACK 1' },
+                { id: 'pack2', x: -0.21, z: 0.09, prop: 'pack2', label: 'AIR COND PACK 2' }
+            ].forEach((pk, idx) => {
+                createKorriButton({
+                    parent: switchDeck,
+                    x: pk.x,
+                    y: 0.009,
+                    z: pk.z,
+                    id: pk.id,
+                    label: pk.label,
+                    cameraPreset: 'overhead',
+                    onClick: () => {
+                        A320State[pk.prop] = !A320State[pk.prop];
+                        sound.playPushClick();
+                    },
+                    getVisual: () => ({
+                        topText: `PACK ${idx + 1}`,
+                        bottomText: A320State[pk.prop] ? 'ON' : 'OFF',
+                        topColor: '#e2e8f0',
+                        bottomColor: A320State[pk.prop] ? '#22c55e' : '#94a3b8',
+                        pressed: A320State[pk.prop],
+                        stateText: A320State[pk.prop] ? 'FLOW AUTO' : 'OFF'
+                    })
+                });
+            });
+
+            [1, 2, 3].forEach((num, idx) => {
+                const id = `adirs${num}`;
+                const prop = `adirs${num}`;
+                createKorriButton({
+                    parent: switchDeck,
+                    x: -0.08 + idx * 0.08,
+                    y: 0.009,
+                    z: -0.11,
+                    id,
+                    label: `ADIRS IR ${num} MODE`,
+                    cameraPreset: 'overhead',
+                    onClick: () => {
+                        if (!hasAnyPower()) {
+                            sound.playChime();
+                            showToast('No electrical power available for ADIRS.');
+                            recordMistake();
+                            return;
+                        }
+                        A320State[prop] = !A320State[prop];
+                        sound.playPushClick();
+                        evaluateChecklistAction(id);
+                    },
+                    getVisual: () => ({
+                        topText: `IR ${num}`,
+                        bottomText: A320State[prop] ? 'NAV' : 'OFF',
+                        topColor: '#e2e8f0',
+                        bottomColor: A320State[prop] ? '#22c55e' : '#94a3b8',
+                        pressed: A320State[prop],
+                        stateText: A320State[prop] ? 'ALIGNING / NAV' : 'OFF'
+                    })
+                });
+            });
+
+            createKorriButton({
+                parent: switchDeck,
+                x: 0.0,
+                y: 0.009,
+                z: 0.01,
+                id: 'fuelPumps',
+                label: 'FUEL PUMPS (L & R TK PUMPS)',
+                cameraPreset: 'overhead',
+                onClick: () => {
+                    if (!hasAnyPower()) {
+                        sound.playChime();
+                        showToast('Restore electrical power before switching FUEL PUMPS.');
+                        recordMistake();
+                        return;
+                    }
+                    A320State.fuelPumps = !A320State.fuelPumps;
+                    sound.playPushClick();
+                    evaluateChecklistAction('fuelPumps');
+                },
+                getVisual: () => ({
+                    topText: 'FUEL PMP',
+                    bottomText: A320State.fuelPumps ? 'ON' : 'OFF',
+                    topColor: '#e2e8f0',
+                    bottomColor: A320State.fuelPumps ? '#22c55e' : '#f59e0b',
+                    pressed: A320State.fuelPumps,
+                    stateText: A320State.fuelPumps ? 'PRESSURIZED' : 'OFF'
+                })
+            });
+
+            createKorriButton({
+                parent: switchDeck,
+                x: 0.21,
+                y: 0.009,
+                z: -0.11,
+                id: 'apuMaster',
+                label: 'APU MASTER SWITCH',
+                cameraPreset: 'overhead',
+                onClick: () => {
+                    if (!hasAnyPower()) {
+                        sound.playChime();
+                        showToast('Turn on BAT 1/2 or EXT PWR first.');
+                        recordMistake();
+                        return;
+                    }
+                    A320State.apuMaster = !A320State.apuMaster;
+                    if (!A320State.apuMaster) {
+                        A320State.apuStart = false;
+                        A320State.apuBleed = false;
+                    }
+                    sound.playPushClick();
+                    evaluateChecklistAction('apuMaster');
+                },
+                getVisual: () => ({
+                    topText: 'APU MSTR',
+                    bottomText: A320State.apuMaster ? 'ON' : '',
+                    topColor: '#e2e8f0',
+                    bottomColor: '#22c55e',
+                    pressed: A320State.apuMaster,
+                    stateText: A320State.apuMaster ? 'MASTER ON' : 'OFF'
+                })
+            });
+
+            createKorriButton({
+                parent: switchDeck,
+                x: 0.31,
+                y: 0.009,
+                z: -0.11,
+                id: 'apuStart',
+                label: 'APU START PUSHBUTTON',
+                cameraPreset: 'overhead',
+                onClick: () => {
+                    if (!A320State.apuMaster) {
+                        sound.playChime();
+                        showToast('Select APU MASTER SW ON before pressing APU START.');
+                        recordMistake();
+                        return;
+                    }
+                    A320State.apuStart = true;
+                    sound.playPushClick();
+                    evaluateChecklistAction('apuStart');
+                },
+                getVisual: () => ({
+                    topText: 'APU START',
+                    bottomText: A320State.apuAvail ? 'AVAIL' : (A320State.apuStart ? 'STRT' : ''),
+                    topColor: '#e2e8f0',
+                    bottomColor: A320State.apuAvail ? '#22c55e' : '#38bdf8',
+                    pressed: A320State.apuStart || A320State.apuAvail,
+                    stateText: A320State.apuAvail ? 'APU AVAIL (100%)' : (A320State.apuStart ? 'STARTING...' : 'READY')
+                })
+            });
+
+            createKorriButton({
+                parent: switchDeck,
+                x: 0.21,
+                y: 0.009,
+                z: -0.01,
+                id: 'apuBleed',
+                label: 'APU BLEED VALVE',
+                cameraPreset: 'overhead',
+                onClick: () => {
+                    if (!A320State.apuAvail) {
+                        sound.playChime();
+                        showToast('Wait for APU AVAIL (100% RPM) before opening APU BLEED.');
+                        recordMistake();
+                        return;
+                    }
+                    A320State.apuBleed = !A320State.apuBleed;
+                    sound.playPushClick();
+                    evaluateChecklistAction('apuBleed');
+                },
+                getVisual: () => ({
+                    topText: 'APU BL',
+                    bottomText: A320State.apuBleed ? 'ON' : '',
+                    topColor: '#e2e8f0',
+                    bottomColor: A320State.apuBleed ? '#22c55e' : '#22c55e',
+                    pressed: A320State.apuBleed,
+                    stateText: A320State.apuBleed ? 'BLEED OPEN (34 PSI)' : 'CLOSED'
+                })
+            });
+
+            createKorriButton({
+                parent: switchDeck,
+                x: 0.31,
+                y: 0.009,
+                z: -0.01,
+                id: 'beaconLight',
+                label: 'BEACON & NAV LIGHTS',
+                cameraPreset: 'overhead',
+                onClick: () => {
+                    A320State.beaconLight = !A320State.beaconLight;
+                    A320State.navLight = A320State.beaconLight;
+                    sound.playPushClick();
+                    evaluateChecklistAction('beaconLight');
+                },
+                getVisual: () => ({
+                    topText: 'BCN/NAV',
+                    bottomText: A320State.beaconLight ? 'ON' : 'OFF',
+                    topColor: '#e2e8f0',
+                    bottomColor: A320State.beaconLight ? '#22c55e' : '#94a3b8',
+                    pressed: A320State.beaconLight,
+                    stateText: A320State.beaconLight ? 'BEACON & NAV ON' : 'LIGHTS OFF'
+                })
+            });
+
+            createKorriButton({
+                parent: switchDeck,
+                x: 0.26,
+                y: 0.009,
+                z: 0.09,
+                id: 'strobeLight',
+                label: 'STROBE & LANDING LIGHTS',
+                cameraPreset: 'overhead',
+                onClick: () => {
+                    A320State.strobeLight = !A320State.strobeLight;
+                    A320State.landLight = A320State.strobeLight;
+                    sound.playPushClick();
+                },
+                getVisual: () => ({
+                    topText: 'STRB/LDG',
+                    bottomText: A320State.strobeLight ? 'ON' : 'OFF',
+                    topColor: '#e2e8f0',
+                    bottomColor: A320State.strobeLight ? '#22c55e' : '#94a3b8',
+                    pressed: A320State.strobeLight,
+                    stateText: A320State.strobeLight ? 'STROBE & LAND ON' : 'OFF'
+                })
+            });
+        }
+
+        // =====================================================================
+        // OUTSIDE ENVIRONMENT & COCKPIT STRUCTURE
+        // =====================================================================
+        let beaconLightMesh, navLightLeft, navLightRight, aircraftRoot;
+
+        function buildOutsideEnvironment() {
+            aircraftRoot = new THREE.Group();
+            scene.add(aircraftRoot);
+
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x2d4a34, roughness: 0.95 });
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -2.2;
+            scene.add(ground);
+
+            const runwayMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+            const runway = new THREE.Mesh(new THREE.PlaneGeometry(18, 900), runwayMat);
+            runway.rotation.x = -Math.PI / 2;
+            runway.position.set(0, -2.18, -320);
+            scene.add(runway);
+
+            const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+            for (let z = 40; z > -760; z -= 24) {
+                const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 9), dashMat);
+                dash.rotation.x = -Math.PI / 2;
+                dash.position.set(0, -2.16, z);
+                scene.add(dash);
+            }
+
+            const bcnMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.25 });
+            beaconLightMesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 14), bcnMat);
+            beaconLightMesh.position.set(0, 2.6, -2);
+            scene.add(beaconLightMesh);
+
+            const navLMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.25 });
+            navLightLeft = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), navLMat);
+            navLightLeft.position.set(-14, 0.4, -1);
+            scene.add(navLightLeft);
+
+            const navRMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.25 });
+            navLightRight = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), navRMat);
+            navLightRight.position.set(14, 0.4, -1);
+            scene.add(navLightRight);
+        }
+
+        function buildSidestick(xPos) {
+            const stickGroup = new THREE.Group();
+            stickGroup.position.set(xPos, 0.36, -0.02);
+
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.05, 18), darkGlareshield);
+            base.position.y = 0.025;
+            stickGroup.add(base);
+
+            const pivot = new THREE.Group();
+            pivot.position.y = 0.05;
+
+            const grip = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.017, 0.021, 0.13, 14),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 })
+            );
+            grip.position.y = 0.065;
+            grip.rotation.x = -0.15;
+            pivot.add(grip);
+
+            const redBtn = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.005, 0.005, 0.008, 10),
+                new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            );
+            redBtn.position.set(-0.012, 0.11, -0.014);
+            pivot.add(redBtn);
+
+            stickGroup.add(pivot);
+            cockpit.add(stickGroup);
+            return pivot;
+        }
+
+        function buildCockpitStructure() {
+            const shellGroup = new THREE.Group();
+            cockpit.add(shellGroup);
+
+            const floor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 2.2), darkGlareshield);
+            floor.position.set(0, -0.06, 0.15);
+            shellGroup.add(floor);
+
+            [-1.05, 1.05].forEach((wx) => {
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.55, 2.1), airbusBlueGrey);
+                wall.position.set(wx, 0.72, 0.12);
+                shellGroup.add(wall);
+            });
+
+            const mipBoard = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.56, 0.14), airbusBlueGrey);
+            mipBoard.position.set(0, 0.62, -0.52);
+            shellGroup.add(mipBoard);
+
+            const glareBar = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.06, 0.34), darkGlareshield);
+            glareBar.position.set(0, 0.91, -0.40);
+            shellGroup.add(glareBar);
+
+            const screenConfigs = [
+                { x: -0.58, y: 0.68, w: 0.24, h: 0.24, tex: displays.pfdTex },
+                { x: -0.31, y: 0.68, w: 0.24, h: 0.24, tex: displays.ndTex },
+                { x: 0.31, y: 0.68, w: 0.24, h: 0.24, tex: displays.ndTex },
+                { x: 0.58, y: 0.68, w: 0.24, h: 0.24, tex: displays.pfdTex },
+                { x: 0.0, y: 0.73, w: 0.25, h: 0.23, tex: displays.upperEcamTex },
+                { x: 0.0, y: 0.47, w: 0.25, h: 0.22, tex: displays.lowerEcamTex }
+            ];
+
+            screenConfigs.forEach((sc) => {
+                const bezel = new THREE.Mesh(new THREE.BoxGeometry(sc.w + 0.025, sc.h + 0.025, 0.015), darkGlareshield);
+                bezel.position.set(sc.x, sc.y, -0.445);
+                shellGroup.add(bezel);
+
+                const scr = new THREE.Mesh(
+                    new THREE.PlaneGeometry(sc.w, sc.h),
+                    new THREE.MeshBasicMaterial({ map: sc.tex })
+                );
+                scr.position.set(sc.x, sc.y, -0.436);
+                shellGroup.add(scr);
+            });
+
+            leftStickPivot = buildSidestick(-0.68);
+            rightStickPivot = buildSidestick(0.68);
+
+            buildFCUAndGlare();
+            buildOverheadPanel();
+            buildCenterPedestal();
+            buildOutsideEnvironment();
+        }
+
+        // =====================================================================
+        // HUD SYNC & CHECKLIST / FLIGHT PHASE LOGIC
+        // =====================================================================
+        function getThrustDetentName(t) {
+            if (t < -0.05) return 'REV IDLE';
+            if (t < 0.15) return 'IDLE';
+            if (t < 0.65) return 'MAN MCT / CLB';
+            if (t < 0.92) return 'FLX / CLB';
+            return 'TO/GA';
+        }
+
+        function syncFlightControlsHUD() {
+            const pbBtn = document.getElementById('hudParkBrakeBtn');
+            const flapBtn = document.getElementById('hudFlapsBtn');
+            const thrLabel = document.getElementById('hudThrustLabel');
+            const stickLabel = document.getElementById('hudStickLabel');
+
+            if (pbBtn) {
+                pbBtn.textContent = `PARK BRK: ${A320State.parkBrake ? 'ON' : 'OFF'}`;
+                pbBtn.className = A320State.parkBrake
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 border border-rose-400/50 text-rose-200 hover:bg-rose-500/30 transition cursor-pointer'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30 transition cursor-pointer';
+            }
+            if (flapBtn) {
+                flapBtn.textContent = `FLAPS: ${FLAP_LABELS[A320State.flapsNotch] || A320State.flapsNotch}`;
+            }
+            if (thrLabel) {
+                thrLabel.textContent = `THR: ${getThrustDetentName(A320State.thrustPos)} (${Math.round(A320State.thrustPos * 100)}%)`;
+            }
+            if (stickLabel) {
+                stickLabel.textContent = `STICK P:${A320State.stickPitch.toFixed(2)} R:${A320State.stickRoll.toFixed(2)}`;
+            }
+        }
+
+        function recordMistake() {
+            if (A320State.mode !== 'FREE') {
+                A320State.mistakes += 1;
+                updateChallengeHUD();
+            }
+        }
+
+        function updateChallengeHUD() {
+            const scoreEl = document.getElementById('challengeScore');
+            if (!scoreEl) return;
+            const completedCount = A320State.completedSteps.length;
+            const totalCount = SOP_STEPS.length;
+            const elapsedSec = A320State.challengeStartTime
+                ? Math.floor((performance.now() - A320State.challengeStartTime) / 1000)
+                : 0;
+            const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+            const secs = String(elapsedSec % 60).padStart(2, '0');
+            scoreEl.textContent = `${completedCount}/${totalCount} STEPS · ${mins}:${secs} · ERR:${A320State.mistakes}`;
+        }
+
+        function updatePhaseBanner() {
+            const badge = document.getElementById('flightPhaseBadge');
+            if (!badge) return;
+            const labels = {
+                COLD_DARK: 'PHASE 1 · COLD & DARK STARTUP',
+                TAXI: 'PHASE 2 · TAXI TO RUNWAY',
+                TAKEOFF: 'PHASE 3 · TAKEOFF ROLL & ROTATION',
+                CLIMB_APPROACH: 'PHASE 4 · CLIMB & APPROACH',
+                LANDING: 'PHASE 5 · TOUCHDOWN & ROLLOUT'
+            };
+            badge.textContent = labels[A320State.flightPhase] || A320State.flightPhase;
+        }
+
+        function renderChecklistUI() {
+            const listEl = document.getElementById('checklistContainer');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            SOP_STEPS.forEach((step, idx) => {
+                const done = A320State.completedSteps.includes(step.id);
+                const isCurrent = idx === A320State.currentStepIndex && !done;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition ${
+                    done
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                        : isCurrent
+                            ? 'bg-cyan-500/15 border-cyan-400/60 text-white'
+                            : 'bg-slate-900/60 border-slate-800 text-slate-400'
+                }`;
+
+                const left = document.createElement('div');
+                left.className = 'flex items-center gap-2 pr-2';
+                const dot = document.createElement('span');
+                dot.className = `w-2 h-2 rounded-full shrink-0 ${
+                    done ? 'bg-emerald-400' : isCurrent ? 'bg-cyan-400 animate-pulse' : 'bg-slate-600'
+                }`;
+                const txt = document.createElement('span');
+                txt.textContent = `${idx + 1}. ${step.title}`;
+                left.appendChild(dot);
+                left.appendChild(txt);
+
+                const tag = document.createElement('span');
+                tag.className = 'text-[10px] font-mono uppercase shrink-0';
+                tag.textContent = done ? 'DONE' : (A320State.mode === 'CAPTAIN' && isCurrent ? 'ACTIVE' : (isCurrent ? step.hint : ''));
+
+                row.appendChild(left);
+                row.appendChild(tag);
+                listEl.appendChild(row);
+            });
+
+            const activeStep = SOP_STEPS[A320State.currentStepIndex];
+            const promptEl = document.getElementById('activeInstructionText');
+            if (promptEl) {
+                if (A320State.completedSteps.length === SOP_STEPS.length) {
+                    promptEl.textContent = 'Short course complete! Aircraft stabilized/landed. You can Free Sim or Reset.';
+                } else if (!activeStep) {
+                    promptEl.textContent = 'Ready for flight operations.';
+                } else if (A320State.mode === 'CAPTAIN') {
+                    promptEl.textContent = `Captain Check: Execute step ${A320State.currentStepIndex + 1} (${activeStep.phase}) from memory.`;
+                } else {
+                    promptEl.textContent = `${activeStep.title} — ${activeStep.hint}`;
+                }
+            }
+            updateChallengeHUD();
+            updatePhaseBanner();
+        }
+
+        function evaluateChecklistAction(controlId) {
+            if (A320State.completedSteps.length >= SOP_STEPS.length) return;
+            const step = SOP_STEPS[A320State.currentStepIndex];
+            if (!step) return;
+
+            if (step.match(controlId)) {
+                if (!A320State.completedSteps.includes(step.id)) {
+                    A320State.completedSteps.push(step.id);
+                }
+                A320State.currentStepIndex = Math.min(SOP_STEPS.length, A320State.currentStepIndex + 1);
+                if (step.phase) {
+                    A320State.flightPhase = step.phase;
+                }
+                sound.playStepSuccess();
+                renderChecklistUI();
+            } else if (A320State.mode !== 'FREE') {
+                recordMistake();
+            }
+        }
+
+        function autoStepFlightCourse() {
+            if (A320State.completedSteps.length >= SOP_STEPS.length) return;
+            const step = SOP_STEPS[A320State.currentStepIndex];
+            if (!step) return;
+
+            if (step.autoApply) {
+                step.autoApply();
+            }
+            if (!A320State.completedSteps.includes(step.id)) {
+                A320State.completedSteps.push(step.id);
+            }
+            A320State.currentStepIndex = Math.min(SOP_STEPS.length, A320State.currentStepIndex + 1);
+            if (step.phase) {
+                A320State.flightPhase = step.phase;
+            }
+            sound.playPushClick();
+            renderChecklistUI();
+            syncFlightControlsHUD();
+        }
+
+        function setSimMode(mode) {
+            A320State.mode = mode;
+            if (mode !== 'FREE' && !A320State.challengeStartTime) {
+                A320State.challengeStartTime = performance.now();
+            }
+            ['FREE', 'FO', 'CAPTAIN'].forEach((m) => {
+                const btn = document.getElementById(`modeBtn${m}`);
+                if (!btn) return;
+                const active = m === mode;
+                btn.className = active
+                    ? 'flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 shadow transition cursor-pointer'
+                    : 'flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 transition cursor-pointer';
+            });
+            renderChecklistUI();
+        }
+
+        function resetSimulation() {
+            A320State.bat1 = false;
+            A320State.bat2 = false;
+            A320State.extPwr = false;
+            A320State.apuMaster = false;
+            A320State.apuStart = false;
+            A320State.apuRpm = 0;
+            A320State.apuAvail = false;
+            A320State.apuBleed = false;
+            A320State.adirs1 = false;
+            A320State.adirs2 = false;
+            A320State.adirs3 = false;
+            A320State.adirsAlign = 0;
+            A320State.fuelPumps = false;
+            A320State.pack1 = false;
+            A320State.pack2 = false;
+            A320State.beaconLight = false;
+            A320State.navLight = false;
+            A320State.strobeLight = false;
+            A320State.landLight = false;
+            A320State.engMode = 'NORM';
+            A320State.eng1Master = false;
+            A320State.eng2Master = false;
+            A320State.eng1N1 = 0;
+            A320State.eng2N1 = 0;
+            A320State.eng1N2 = 0;
+            A320State.eng2N2 = 0;
+            A320State.eng1Egt = 24;
+            A320State.eng2Egt = 24;
+            A320State.thrustPos = 0;
+            A320State.parkBrake = true;
+            A320State.flapsNotch = 0;
+            A320State.gearDown = true;
+            A320State.stickPitch = 0;
+            A320State.stickRoll = 0;
+            A320State.groundSpeed = 0;
+            A320State.altitude = 0;
+            A320State.verticalSpeed = 0;
+            A320State.heading = 270;
+            A320State.pitchDeg = 0;
+            A320State.rollDeg = 0;
+            A320State.flightPhase = 'COLD_DARK';
+            A320State.currentStepIndex = 0;
+            A320State.completedSteps = [];
+            A320State.mistakes = 0;
+            A320State.challengeStartTime = A320State.mode === 'FREE' ? null : performance.now();
+
+            sound.playPushClick();
+            renderChecklistUI();
+            syncFlightControlsHUD();
+            showToast('Cockpit reset to Cold & Dark.');
+        }
+
+        // =====================================================================
+        // CAMERA PRESETS, RAYCASTING & INPUT HANDLERS
+        // =====================================================================
+        const cameraPresets = {
+            pilot: { pos: new THREE.Vector3(-0.18, 1.25, 0.56), target: new THREE.Vector3(-0.04, 0.70, -0.44) },
+            overhead: { pos: new THREE.Vector3(0.0, 1.18, 0.34), target: new THREE.Vector3(0.0, 1.52, -0.06) },
+            pedestal: { pos: new THREE.Vector3(0, 1.12, 0.30), target: new THREE.Vector3(0, 0.30, -0.14) },
+            ecam: { pos: new THREE.Vector3(0.0, 0.99, 0.12), target: new THREE.Vector3(0, 0.75, -0.44) },
+            outside: { pos: new THREE.Vector3(14, 4.8, 18), target: new THREE.Vector3(0, -0.4, -36) }
+        };
+        let camCurrentPos = cameraPresets.pilot.pos.clone();
+        let camCurrentTarget = cameraPresets.pilot.target.clone();
+        let activePresetName = 'pilot';
+        let zoomOffset = 0;
+        let lookYaw = 0;
+        let lookPitch = 0;
+
+        function triggerControlById(id) {
+            sound.unlock();
+            const ctrl = controlMap[id];
+            if (ctrl && typeof ctrl.onClick === 'function') {
+                ctrl.onClick();
+            }
+        }
+
+        function setCameraPreset(name) {
+            if (!cameraPresets[name]) return;
+            activePresetName = name;
+            zoomOffset = 0;
+            lookYaw = 0;
+            lookPitch = 0;
+            const ovhBar = document.getElementById('overheadQuickBar');
+            if (ovhBar) {
+                ovhBar.classList.toggle('hidden', name !== 'overhead');
+            }
+            const pilotReachBar = document.getElementById('pilotOverheadReachBar');
+            if (pilotReachBar) {
+                pilotReachBar.classList.toggle('hidden', name !== 'pilot');
+            }
+            document.querySelectorAll('.cam-preset-btn').forEach((btn) => {
+                const isActive = btn.dataset.cam === name;
+                btn.className = isActive
+                    ? 'cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-400 text-slate-950 shadow transition cursor-pointer'
+                    : 'cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition cursor-pointer';
+            });
+        }
+
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+        let isDraggingLook = false;
+        let pointerDownX = 0;
+        let pointerDownY = 0;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let dragMoved = false;
+        let hoveredControl = null;
+
+        const tooltipEl = document.getElementById('cockpitTooltip');
+
+        function pickControlAt(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            if (!rect.width || !rect.height) return null;
+
+            pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+            camera.updateMatrixWorld();
+            raycaster.setFromCamera(pointerNDC, camera);
+
+            const pickMeshes = interactiveControls.map(c => c.mesh);
+            const hits = raycaster.intersectObjects(pickMeshes, true);
+
+            if (hits.length > 0) {
+                const hitObj = hits[0].object;
+                return interactiveControls.find((c) => {
+                    let cur = hitObj;
+                    while (cur) {
+                        if (cur === c.mesh) return true;
+                        cur = cur.parent;
+                    }
+                    return false;
+                }) || null;
+            }
+            return null;
+        }
+
+        function updateHoveredControl(clientX, clientY) {
+            hoveredControl = pickControlAt(clientX, clientY);
+            renderer.domElement.style.cursor = hoveredControl ? 'pointer' : (isDraggingLook ? 'grabbing' : 'grab');
+
+            if (tooltipEl) {
+                if (hoveredControl) {
+                    const stateStr = hoveredControl.getStateText ? ` — ${hoveredControl.getStateText()}` : '';
+                    tooltipEl.textContent = `${hoveredControl.label}${stateStr}`;
+                    tooltipEl.style.left = `${clientX + 14}px`;
+                    tooltipEl.style.top = `${clientY + 14}px`;
+                    tooltipEl.classList.remove('hidden');
+                } else {
+                    tooltipEl.classList.add('hidden');
+                }
+            }
+        }
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            sound.unlock();
+            isDraggingLook = true;
+            dragMoved = false;
+            pointerDownX = e.clientX;
+            pointerDownY = e.clientY;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            updateHoveredControl(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (isDraggingLook) {
+                const totalDx = e.clientX - pointerDownX;
+                const totalDy = e.clientY - pointerDownY;
+                if (Math.hypot(totalDx, totalDy) > 6) {
+                    dragMoved = true;
+                }
+                if (dragMoved) {
+                    const dx = e.clientX - dragStartX;
+                    const dy = e.clientY - dragStartY;
+                    lookYaw = Math.max(-0.75, Math.min(0.75, lookYaw - dx * 0.0045));
+                    lookPitch = Math.max(-0.55, Math.min(0.85, lookPitch - dy * 0.0045));
+                    dragStartX = e.clientX;
+                    dragStartY = e.clientY;
+                    if (tooltipEl) tooltipEl.classList.add('hidden');
+                    return;
+                }
+            }
+            updateHoveredControl(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            const totalDist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+            const wasClick = isDraggingLook && !dragMoved && totalDist <= 6;
+            isDraggingLook = false;
+
+            const clickedCtrl = wasClick ? pickControlAt(e.clientX, e.clientY) : null;
+            hoveredControl = clickedCtrl || pickControlAt(e.clientX, e.clientY);
+            renderer.domElement.style.cursor = hoveredControl ? 'pointer' : 'grab';
+
+            if (wasClick && clickedCtrl && typeof clickedCtrl.onClick === 'function') {
+                clickedCtrl.onClick();
+                updateHoveredControl(e.clientX, e.clientY);
+            }
+        });
+
+        renderer.domElement.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            sound.unlock();
+            if (hoveredControl && typeof hoveredControl.onScroll === 'function') {
+                hoveredControl.onScroll(e.deltaY);
+                updateHoveredControl(e.clientX, e.clientY);
+                return;
+            }
+            zoomOffset = Math.max(-0.28, Math.min(0.35, zoomOffset + (e.deltaY > 0 ? 0.035 : -0.035)));
+        }, { passive: false });
+
+        const pressedKeys = new Set();
+        window.addEventListener('keydown', (e) => {
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+            pressedKeys.add(e.code);
+        });
+        window.addEventListener('keyup', (e) => {
+            pressedKeys.delete(e.code);
+        });
+
+        function applyKeyboardFlightInputs(dt) {
+            let stickChanged = false;
+            const pitchRate = 1.15 * dt;
+            const rollRate = 1.25 * dt;
+
+            if (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp')) {
+                A320State.stickPitch = Math.min(1, A320State.stickPitch + pitchRate);
+                stickChanged = true;
+            } else if (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown')) {
+                A320State.stickPitch = Math.max(-1, A320State.stickPitch - pitchRate);
+                stickChanged = true;
+            }
+
+            if (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft')) {
+                A320State.stickRoll = Math.max(-1, A320State.stickRoll - rollRate);
+                stickChanged = true;
+            } else if (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight')) {
+                A320State.stickRoll = Math.min(1, A320State.stickRoll + rollRate);
+                stickChanged = true;
+            }
+
+            if (pressedKeys.has('KeyR')) {
+                A320State.thrustPos = Math.min(1.0, A320State.thrustPos + 0.65 * dt);
+                stickChanged = true;
+            } else if (pressedKeys.has('KeyF')) {
+                A320State.thrustPos = Math.max(-0.25, A320State.thrustPos - 0.65 * dt);
+                stickChanged = true;
+            }
+
+            if (stickChanged) {
+                syncFlightControlsHUD();
+            }
+        }
+
+        // =====================================================================
+        // SIMULATION STEP & RENDER LOOP
+        // =====================================================================
+        let lastFrameTime = performance.now();
+        let simClock = 0;
+
+        function stepSimulation(dt) {
+            simClock += dt;
+            applyKeyboardFlightInputs(dt);
+
+            const apuTargetRpm = (A320State.apuStart && A320State.apuMaster && hasAnyPower()) ? 100 : 0;
+            A320State.apuRpm += (apuTargetRpm - A320State.apuRpm) * Math.min(1, dt * 0.45);
+            if (Math.abs(A320State.apuRpm - apuTargetRpm) < 0.2) A320State.apuRpm = apuTargetRpm;
+            A320State.apuAvail = A320State.apuRpm >= 95;
+            if (!A320State.apuAvail) A320State.apuBleed = false;
+
+            const adirsActiveCount = [A320State.adirs1, A320State.adirs2, A320State.adirs3].filter(Boolean).length;
+            if (hasAnyPower() && adirsActiveCount > 0) {
+                A320State.adirsAlign = Math.min(100, A320State.adirsAlign + dt * 16 * adirsActiveCount);
+            } else {
+                A320State.adirsAlign = Math.max(0, A320State.adirsAlign - dt * 25);
+            }
+
+            const hasBleedOrFuel = A320State.fuelPumps && (A320State.apuBleed || A320State.extPwr || A320State.apuAvail);
+            [1, 2].forEach((num) => {
+                const masterOn = num === 1 ? A320State.eng1Master : A320State.eng2Master;
+                const canRun = masterOn && hasBleedOrFuel;
+                const targetN2 = canRun ? 22 + Math.max(0, A320State.thrustPos) * 78 : 0;
+                const targetN1 = canRun ? 19 + Math.max(0, A320State.thrustPos) * 76 : 0;
+                const targetEgt = canRun ? 420 + Math.max(0, A320State.thrustPos) * 340 : 24;
+
+                if (num === 1) {
+                    A320State.eng1N2 += (targetN2 - A320State.eng1N2) * Math.min(1, dt * 1.1);
+                    A320State.eng1N1 += (targetN1 - A320State.eng1N1) * Math.min(1, dt * 1.0);
+                    A320State.eng1Egt += (targetEgt - A320State.eng1Egt) * Math.min(1, dt * 1.2);
+                } else {
+                    A320State.eng2N2 += (targetN2 - A320State.eng2N2) * Math.min(1, dt * 1.1);
+                    A320State.eng2N1 += (targetN1 - A320State.eng2N1) * Math.min(1, dt * 1.0);
+                    A320State.eng2Egt += (targetEgt - A320State.eng2Egt) * Math.min(1, dt * 1.2);
+                }
+            });
+
+            const avgN1 = (A320State.eng1N1 + A320State.eng2N1) * 0.5;
+            const thrustAccel = avgN1 > 15 ? (A320State.thrustPos * 16 - 1.5) : -3.5;
+            const brakeDecel = A320State.parkBrake ? -22 : 0;
+
+            if (A320State.altitude <= 0.5 && A320State.groundSpeed < 120) {
+                A320State.groundSpeed = Math.max(0, Math.min(185, A320State.groundSpeed + (thrustAccel + brakeDecel) * dt));
+            } else {
+                A320State.groundSpeed = Math.max(65, Math.min(190, A320State.groundSpeed + A320State.thrustPos * 6 * dt));
+            }
+
+            if (A320State.groundSpeed >= 118 && A320State.stickPitch > 0.05) {
+                A320State.flightPhase = A320State.altitude > 600 ? 'CLIMB_APPROACH' : 'TAKEOFF';
+                A320State.verticalSpeed = 600 + A320State.stickPitch * 1650;
+            } else if (A320State.altitude > 1) {
+                if (A320State.stickPitch < -0.05) {
+                    A320State.flightPhase = 'CLIMB_APPROACH';
+                    A320State.verticalSpeed = A320State.stickPitch * 1450;
+                } else if (A320State.stickPitch > 0.05 && A320State.groundSpeed >= 95) {
+                    A320State.verticalSpeed = A320State.stickPitch * 1400;
+                } else {
+                    A320State.verticalSpeed = (A320State.groundSpeed - 110) * 8;
+                }
+            } else if (A320State.groundSpeed > 2) {
+                A320State.flightPhase = 'TAXI';
+                A320State.verticalSpeed = 0;
+            } else {
+                A320State.verticalSpeed = 0;
+            }
+
+            A320State.altitude = Math.max(0, Math.min(12000, A320State.altitude + (A320State.verticalSpeed / 60) * dt));
+            if (A320State.altitude <= 0 && A320State.groundSpeed > 25 && A320State.flightPhase === 'CLIMB_APPROACH') {
+                A320State.flightPhase = 'LANDING';
+            }
+
+            A320State.pitchDeg = A320State.altitude > 0.5 ? A320State.stickPitch * 16 : Math.max(0, A320State.stickPitch * 8);
+            A320State.rollDeg = A320State.altitude > 0.5 ? A320State.stickRoll * 28 : A320State.stickRoll * 5;
+            A320State.heading = (A320State.heading + A320State.stickRoll * 22 * dt + 360) % 360;
+
+            if (aircraftRoot) {
+                const fwdSpeed = A320State.groundSpeed * 0.45 * dt;
+                aircraftRoot.position.z += fwdSpeed;
+                aircraftRoot.rotation.z = (-A320State.rollDeg * Math.PI) / 180 * 0.25;
+                aircraftRoot.rotation.x = (A320State.pitchDeg * Math.PI) / 180 * 0.2;
+            }
+
+            if (leftStickPivot) {
+                leftStickPivot.rotation.x = -A320State.stickPitch * 0.35;
+                leftStickPivot.rotation.z = -A320State.stickRoll * 0.35;
+            }
+            if (rightStickPivot) {
+                rightStickPivot.rotation.x = -A320State.stickPitch * 0.35;
+                rightStickPivot.rotation.z = -A320State.stickRoll * 0.35;
+            }
+            if (beaconLightMesh && navLightLeft && navLightRight) {
+                const pulse = 0.5 + 0.5 * Math.sin(simClock * 6.5);
+                beaconLightMesh.material.opacity = A320State.beaconLight ? (0.25 + pulse * 0.75) : 0.05;
+                navLightLeft.material.opacity = A320State.navLight ? 0.95 : 0.05;
+                navLightRight.material.opacity = A320State.navLight ? 0.95 : 0.05;
+            }
+
+            const activeStep = A320State.completedSteps.length < SOP_STEPS.length
+                ? SOP_STEPS[A320State.currentStepIndex]
+                : null;
+            const highlightId = (A320State.mode === 'FO' && activeStep) ? activeStep.highlightId : null;
+            const ringPulse = 0.45 + 0.45 * Math.sin(simClock * 7);
+
+            interactiveControls.forEach((ctrl) => {
+                if (ctrl.getVisual) {
+                    const vis = ctrl.getVisual();
+                    if (ctrl.topTextObj && vis.topText !== undefined) {
+                        ctrl.topTextObj.setText(vis.topText, vis.topColor || '#e2e8f0');
+                    }
+                    if (ctrl.botTextObj && vis.bottomText !== undefined) {
+                        ctrl.botTextObj.setText(vis.bottomText, vis.bottomColor || '#22c55e');
+                    }
+                    if (ctrl.capMesh && typeof vis.pressed === 'boolean') {
+                        ctrl.capMesh.position.y = vis.pressed ? 0.004 : 0.009;
+                    }
+                }
+                if (ctrl.ringMat) {
+                    const isTarget = highlightId && ctrl.id === highlightId;
+                    ctrl.ringMat.opacity = isTarget ? ringPulse : 0;
+                }
+            });
+
+            sound.updateContinuous(dt);
+            redrawDisplays();
+            if (A320State.mode !== 'FREE') {
+                updateChallengeHUD();
+            }
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+            lastFrameTime = now;
+
+            stepSimulation(dt);
+
+            const preset = cameraPresets[activePresetName] || cameraPresets.pilot;
+            const dir = new THREE.Vector3().subVectors(preset.target, preset.pos);
+            const desiredPos = preset.pos.clone().addScaledVector(dir.clone().normalize(), zoomOffset);
+
+            const euler = new THREE.Euler(lookPitch, lookYaw, 0, 'YXZ');
+            const lookVec = new THREE.Vector3().subVectors(preset.target, desiredPos).applyEuler(euler);
+            const desiredTarget = desiredPos.clone().add(lookVec);
+
+            camCurrentPos.lerp(desiredPos, Math.min(1, dt * 8));
+            camCurrentTarget.lerp(desiredTarget, Math.min(1, dt * 8));
+
+            camera.position.copy(camCurrentPos);
+            camera.lookAt(camCurrentTarget);
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        });
+
+        buildCockpitStructure();
+        setSimMode('FO');
+        setCameraPreset('pilot');
+        renderChecklistUI();
+        syncFlightControlsHUD();
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
